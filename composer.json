@@ -9,8 +9,7 @@
         "e-invoicing",
         "electronic invoice",
         "en16931",
-        "belgium",
-        "schematron"
+        "belgium"
     ],
     "license": "MIT",
     "authors": [
@@ -23,7 +22,6 @@
         "php": ">=8.0",
         "ext-dom": "*",
         "ext-xml": "*",
-        "ext-xsl": "*",
         "ext-libxml": "*"
     },
     "require-dev": {
@@ -45,16 +43,13 @@
         }
     },
     "bin": [
-        "bin/validate-invoice",
-        "bin/install-schematron.php"
+        "bin/validate-invoice"
     ],
     "scripts": {
         "test": "phpunit",
 	"test:unit": "phpunit --testsuite Unit",
         "test:integration": "phpunit --testsuite Integration",
-        "phpstan": "phpstan analyse src --level=8",
-        "install-schematron": "@php bin/install-schematron.php",
-        "schematron-cache-clear": "php -r \"require 'vendor/autoload.php'; (new Peppol\\Validation\\SchematronValidator())->clearCache();\""
+        "phpstan": "phpstan analyse src --level=8"
     },
     "config": {
         "sort-packages": true,
