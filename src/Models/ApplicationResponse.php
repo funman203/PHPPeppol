@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Peppol\Models;
 
+use Peppol\Core\InvoiceBase;
 
 /**
  * Modèle ApplicationResponse UBL 2.1

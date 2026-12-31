@@ -272,11 +272,15 @@ class InvoiceHtmlRendererTest extends TestCase
 
     public function testEchappementXss(): void
     {
-        // Si un champ contient du HTML, il doit être échappé
+        // Si un champ contient du HTML, il doit être échappé.
+        // Le renderer output ses propres balises <script> légitimes (fonction
+        // pepOpenPdf pour l'aperçu PDF), donc on ne peut pas affirmer que
+        // "<script>" est absent de tout le document. On vérifie plutôt que le
+        // payload utilisateur fourni est bien échappé et non injecté tel quel.
         $this->invoice->setInvoiceNote('<script>alert("xss")</script>');
         $html = $this->renderer->render($this->invoice);
-        $this->assertStringNotContainsString('<script>', $html);
-        $this->assertStringContainsString('&lt;script&gt;', $html);
+        $this->assertStringNotContainsString('<script>alert("xss")</script>', $html);
+        $this->assertStringContainsString('&lt;script&gt;alert(&quot;xss&quot;)&lt;/script&gt;', $html);
     }
 
     // =========================================================================
