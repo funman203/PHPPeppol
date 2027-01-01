@@ -606,7 +606,7 @@ La liste de modèles est une liste de départ, à compléter avec les classes ef
 - Article : https://docs.peppol.eu/poacc/billing/3.0/syntax/ubl-invoice/cac-InvoiceLine/cac-Item/
 - Prix : https://docs.peppol.eu/poacc/billing/3.0/syntax/ubl-invoice/cac-InvoiceLine/cac-Price/
 - Remise / majoration de ligne (BG-27 / BG-28) : https://docs.peppol.eu/poacc/billing/3.0/syntax/ubl-invoice/cac-InvoiceLine/cac-AllowanceCharge/
-- Adresse électronique au niveau ligne (BT-133) : https://docs.peppol.eu/poacc/billing/3.0/syntax/ubl-invoice/cac-InvoiceLine/cbc-AccountingCost/
+- Référence comptable acheteur au niveau ligne (BT-133) : https://docs.peppol.eu/poacc/billing/3.0/syntax/ubl-invoice/cac-InvoiceLine/cbc-AccountingCost/
 - Moyens de paiement : https://docs.peppol.eu/poacc/billing/3.0/syntax/ubl-invoice/cac-PaymentMeans/
 - Règles des remises / majorations de ligne BR-CO-23 / BR-CO-24 : https://docs.peppol.eu/poacc/billing/3.0/rules/ubl-tc434/
 
@@ -677,7 +677,7 @@ L'ordre ci-dessous suit l'ordre présenté par le tree. Cet ordre est également
 
 | Groupe / chemin | Cardinalité | Enfants directs et cardinalités | Informations à préserver |
 |---|---:|---|---|
-| cac:InvoicePeriod | 0..1 | cbc:StartDate 0..1 ; cbc:EndDate 0..1 ; cbc:DescriptionCode 0..1 | Le groupe n'est pertinent que si une date de début ou de fin est fournie ; DescriptionCode correspond à BT-8 |
+| cac:InvoicePeriod | 0..1 | cbc:StartDate 0..1 ; cbc:EndDate 0..1 ; cbc:DescriptionCode 0..1 | Le groupe doit contenir au moins StartDate ou EndDate ; DescriptionCode correspond à BT-8 (VAT point date code) et ne doit pas être présent avec BT-7/cbc:TaxPointDate (BR-CO-03) |
 | cac:OrderReference | 0..1 | cbc:ID 1..1 ; cbc:SalesOrderID 0..1 | Si la sales order existe sans purchase order, ID doit contenir la sentinelle NA |
 | cac:BillingReference | 0..n | cac:InvoiceDocumentReference 1..1 | Le groupe peut être répété pour plusieurs factures précédentes |
 | cac:BillingReference/cac:InvoiceDocumentReference | 1..1 dans chaque groupe | cbc:ID 1..1 ; cbc:IssueDate 0..1 | Date nécessaire lorsque l'identifiant précédent n'est pas unique |
