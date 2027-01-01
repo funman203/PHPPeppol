@@ -144,7 +144,7 @@ Cette liste sert à attirer l'attention sur des cas qui peuvent être rencontré
 | Plusieurs BillingReference | Seule la première occurrence est lue et une seule est exportée | Références précédentes supplémentaires perdues |
 | Plusieurs PaymentMeans ou moyen sans IBAN | Un seul PaymentInfo ; le chargement actuel suppose un IBAN | Données de paiement par carte / mandat ou occurrences supplémentaires ignorées |
 | AdditionalDocumentReference avec ExternalReference/URI | URI, ID, DocumentTypeCode et DocumentDescription sont conservés dans ExternalDocumentReference ; aucun téléchargement n'est effectué | Référence externe disponible au round-trip et dans le rendu HTML (PR #10) |
-| BT-120 texte d'exonération | Le texte original n'est pas lu ; il est reconstruit à l'export depuis VATEX | Texte source potentiellement différent perdu |
+| BT-120 texte d'exonération | Le texte source est conservé séparément de BT-121 et réémis tel quel lorsqu'il existe (PR #8) | Pas de perte du libellé source ; BT-120 seul est représentable |
 | Price/BaseQuantity | La quantité de base est absorbée dans le prix unitaire | Valeurs et structure source non restituées à l'identique |
 | Price/AllowanceCharge | La remise propre au prix unitaire n'est pas prise en charge | Montant net du prix potentiellement différent ou structure non préservée |
 | Plusieurs CommodityClassification | Première occurrence uniquement | Classifications secondaires perdues |
