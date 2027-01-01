@@ -121,7 +121,7 @@ class DocumentResponse
             }
         }
         foreach ($this->lineResponses as $line) {
-            $reasons[] = (($line['reasonCode'] ?? null) !== null ? '[' . $line['reasonCode'] . '] ' : (($line['code'] ?? null) !== null ? '[' . $line['code'] . '] ' : ''))
+            $reasons[] = ($line['reasonCode'] !== null ? '[' . $line['reasonCode'] . '] ' : ($line['code'] !== null ? '[' . $line['code'] . '] ' : ''))
                 . $line['description'];
         }
         return $reasons;
