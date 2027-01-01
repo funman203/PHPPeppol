@@ -348,6 +348,113 @@ class RoundTripTest extends TestCase
         }
     }
 
+    public function testImportLenientKeepsInvoiceWhenDocumentChargeHasNoMatchingExemptLine(): void
+    {
+        $original = new \PeppolInvoice('INV-EXEMPT-CHARGE-001', '2025-03-15');
+        $original->setDueDate('2025-04-15');
+        $original->setSeller($this->makeParty('Vendeur SA', 'BE0123456789'));
+        $original->setBuyer($this->makeParty('Acheteur SPRL', 'BE0987654321'));
+        $original->addLine(
+            id: '1',
+            name: 'Prestation taxable',
+            quantity: 1.0,
+            unitCode: 'C62',
+            unitPrice: 100.00,
+            vatCategory: 'S',
+            vatRate: 21.0
+        );
+        $original->calculateTotals();
+
+        $xml = (new XmlExporter($original))->toUbl21();
+        $dom = new \DOMDocument();
+        $this->assertTrue($dom->loadXML($xml));
+
+        $xpath = new \DOMXPath($dom);
+        $xpath->registerNamespace('ubl', 'urn:oasis:names:specification:ubl:schema:xsd:Invoice-2');
+        $xpath->registerNamespace('cac', 'urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2');
+        $xpath->registerNamespace('cbc', 'urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2');
+
+        // Le XML déclare une majoration exonérée sans ligne de cette catégorie.
+        // calculateTotals() ne peut donc pas lui associer de ventilation issue des lignes.
+        $taxTotal = $xpath->query('/ubl:Invoice/cac:TaxTotal')->item(0);
+        $this->assertNotNull($taxTotal);
+
+        $cacNs = 'urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2';
+        $cbcNs = 'urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2';
+
+        $subtotal = $dom->createElementNS($cacNs, 'cac:TaxSubtotal');
+        $taxableAmount = $dom->createElementNS($cbcNs, 'cbc:TaxableAmount', '10.00');
+        $taxableAmount->setAttribute('currencyID', 'EUR');
+        $subtotal->appendChild($taxableAmount);
+        $taxAmount = $dom->createElementNS($cbcNs, 'cbc:TaxAmount', '0.00');
+        $taxAmount->setAttribute('currencyID', 'EUR');
+        $subtotal->appendChild($taxAmount);
+        $taxCategory = $dom->createElementNS($cacNs, 'cac:TaxCategory');
+        $taxCategory->appendChild($dom->createElementNS($cbcNs, 'cbc:ID', 'E'));
+        $taxCategory->appendChild($dom->createElementNS($cbcNs, 'cbc:Percent', '0.00'));
+        $taxCategory->appendChild($dom->createElementNS($cbcNs, 'cbc:TaxExemptionReasonCode', 'VATEX-EU-132-1Q'));
+        $subtotal->appendChild($taxCategory);
+        $taxTotal->appendChild($subtotal);
+
+        // Le montant de la majoration porte le total HT à 110 EUR.
+        foreach ([
+            '/ubl:Invoice/cac:LegalMonetaryTotal/cbc:TaxExclusiveAmount',
+            '/ubl:Invoice/cac:LegalMonetaryTotal/cbc:TaxInclusiveAmount',
+            '/ubl:Invoice/cac:LegalMonetaryTotal/cbc:PayableAmount',
+        ] as $query) {
+            $node = $xpath->query($query)->item(0);
+            $this->assertNotNull($node);
+            $node->nodeValue = $query === '/ubl:Invoice/cac:LegalMonetaryTotal/cbc:TaxExclusiveAmount'
+                ? '110.00'
+                : '131.00';
+        }
+
+        $charge = $dom->createElementNS($cacNs, 'cac:AllowanceCharge');
+        $charge->appendChild($dom->createElementNS($cbcNs, 'cbc:ChargeIndicator', 'true'));
+        $amount = $dom->createElementNS($cbcNs, 'cbc:Amount', '10.00');
+        $amount->setAttribute('currencyID', 'EUR');
+        $charge->appendChild($amount);
+        $charge->appendChild($dom->createElementNS($cbcNs, 'cbc:AllowanceChargeReason', 'Majoration exonérée'));
+        $chargeCategory = $dom->createElementNS($cacNs, 'cac:TaxCategory');
+        $chargeCategory->appendChild($dom->createElementNS($cbcNs, 'cbc:ID', 'E'));
+        $chargeCategory->appendChild($dom->createElementNS($cbcNs, 'cbc:Percent', '0.00'));
+        $chargeCategory->appendChild($dom->createElementNS($cbcNs, 'cbc:TaxExemptionReasonCode', 'VATEX-EU-132-1Q'));
+        $charge->appendChild($chargeCategory);
+        $taxTotal->parentNode->insertBefore($charge, $taxTotal);
+
+        try {
+            \PeppolInvoice::fromXml($dom->saveXML(), strict: false);
+            $this->fail('Une majoration sans ligne de même catégorie doit être signalée en mode lenient.');
+        } catch (\Peppol\Exceptions\ImportWarningException $e) {
+            $imported = $e->getInvoice();
+
+            $this->assertSame([], $e->getWarnings(), 'Les ventilations partielles ne doivent pas être comparées.');
+            $this->assertCount(1, $e->getAnomalies());
+            $this->assertStringContainsString(
+                'Impossible d\'associer l\'AllowanceCharge document',
+                $e->getAnomalies()[0]
+            );
+
+            $this->assertEqualsWithDelta(110.00, $imported->getTaxExclusiveAmount(), 0.001);
+            $this->assertEqualsWithDelta(131.00, $imported->getTaxInclusiveAmount(), 0.001);
+            $this->assertEqualsWithDelta(10.00, $imported->toArray()['totals']['sumOfCharges'], 0.001);
+            $this->assertCount(1, $imported->getAllowanceCharges());
+
+            $breakdown = array_values($imported->getVatBreakdown());
+            $this->assertCount(2, $breakdown);
+            $breakdownByCategory = [];
+            foreach ($breakdown as $vat) {
+                $breakdownByCategory[$vat->getCategory()] = $vat;
+            }
+            $this->assertEqualsWithDelta(100.00, $breakdownByCategory['S']->getTaxableAmount(), 0.001);
+            $this->assertEqualsWithDelta(21.00, $breakdownByCategory['S']->getTaxAmount(), 0.001);
+            $this->assertEqualsWithDelta(10.00, $breakdownByCategory['E']->getTaxableAmount(), 0.001);
+            $this->assertEqualsWithDelta(0.00, $breakdownByCategory['E']->getTaxAmount(), 0.001);
+            $this->assertSame('VATEX-EU-132-1Q', $breakdownByCategory['E']->getExemptionReason());
+            $this->assertEqualsWithDelta(21.00, $imported->getTotalVatAmount(), 0.001);
+        }
+    }
+
     // =========================================================================
     // Helpers
     // =========================================================================

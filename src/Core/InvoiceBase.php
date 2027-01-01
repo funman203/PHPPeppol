@@ -1018,11 +1018,14 @@ abstract class InvoiceBase implements \JsonSerializable
      * Retourne les écarts détectés, ou un tableau vide si les données importées
      * sont cohérentes avec le recalcul.
      *
+     * @param bool $compareVatBreakdown Indique si les ventilations TVA doivent
+     *                                    être comparées. À désactiver si leur
+     *                                    recalcul a échoué.
      * @return array<string, array{declared:float, calculated:float, diff:float}>
      *         Les clés simples désignent les totaux globaux ; les clés
      *         'vatBreakdown.*' désignent les bases ou montants des TaxSubtotal.
      */
-    public function checkImportedTotals(): array
+    public function checkImportedTotals(bool $compareVatBreakdown = true): array
     {
         if ($this->importedTotals === null) {
             return [];
@@ -1090,7 +1093,7 @@ abstract class InvoiceBase implements \JsonSerializable
         }
 
         // Comparaison des ventilations TVA déclarées avec celles recalculées.
-        if ($this->importedVatBreakdown !== null) {
+        if ($compareVatBreakdown && $this->importedVatBreakdown !== null) {
             $declaredBreakdown = $this->importedVatBreakdown;
             $calculatedBreakdown = $this->vatBreakdown;
 
@@ -1385,6 +1388,20 @@ abstract class InvoiceBase implements \JsonSerializable
         $this->sumOfLineNetAmounts = $this->importedTotals['lineExtension'];
         $this->payableAmount = $this->importedTotals['payable'];
         $this->prepaidAmount = $this->importedTotals['prepaid'];
+
+        // Ces sommes sont indépendantes de l'affectation TVA et peuvent être
+        // restaurées même si calculateTotals() s'est interrompu en cours de route.
+        $this->sumOfAllowances = 0.0;
+        $this->sumOfCharges = 0.0;
+        foreach ($this->allowanceCharges as $ac) {
+            if ($ac->isAllowance()) {
+                $this->sumOfAllowances += $ac->getAmount();
+            } else {
+                $this->sumOfCharges += $ac->getAmount();
+            }
+        }
+        $this->sumOfAllowances = round($this->sumOfAllowances, 2);
+        $this->sumOfCharges = round($this->sumOfCharges, 2);
 
         if ($this->importedVatBreakdown !== null) {
             $this->vatBreakdown = $this->importedVatBreakdown;

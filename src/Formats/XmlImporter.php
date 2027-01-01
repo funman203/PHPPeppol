@@ -139,16 +139,26 @@ class XmlImporter
             self::loadDeclaredTotals($invoice, $xpath);
             self::loadDeclaredVatBreakdown($invoice, $xpath, $anomalies);
 
+            $calculationFailed = false;
             if (!empty($invoice->getInvoiceLines())) {
-                $invoice->calculateTotals();
+                try {
+                    $invoice->calculateTotals();
+                } catch (\InvalidArgumentException $e) {
+                    // En mode lenient, une ambiguïté d'affectation TVA ne doit
+                    // pas empêcher la récupération de la facture.
+                    $calculationFailed = true;
+                    $anomalies[] = 'Calcul des totaux impossible : ' . $e->getMessage();
+                }
             }
 
-            // Comparaison totaux déclarés vs recalculés
-            $warnings = $invoice->checkImportedTotals();
+            // Les totaux globaux restent vérifiables même si le calcul des
+            // ventilations par motif d'exonération a échoué. En revanche, ne
+            // comparons pas une ventilation partiellement calculée.
+            $warnings = $invoice->checkImportedTotals(!$calculationFailed);
 
-            // Si écarts détectés : restaurer les valeurs déclarées par l'émetteur
-            // car en mode réception, ce sont ses chiffres qui font foi
-            if (!empty($warnings)) {
+            // Si le calcul a échoué ou si des écarts sont détectés, restaurer
+            // les valeurs déclarées par l'émetteur : elles font foi à l'import.
+            if ($calculationFailed || !empty($warnings)) {
                 $invoice->restoreImportedTotals();
             }
 
