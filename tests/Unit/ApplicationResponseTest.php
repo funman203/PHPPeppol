@@ -194,7 +194,7 @@ class ApplicationResponseTest extends TestCase
 
         $dr = new DocumentResponse('RE', 'INV-2025-001', 'Facture non conforme');
         $dr->setReferenceTypeCode('380');
-        $dr->addLineResponse('Numéro de TVA manquant', 'BT-31');
+        $dr->addLineResponse('Numéro de TVA manquant', 'BT-31', '1');
         $ar->addDocumentResponse($dr);
 
         $exporter = new ApplicationResponseExporter();
