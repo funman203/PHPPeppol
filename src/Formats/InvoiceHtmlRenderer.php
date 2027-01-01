@@ -647,7 +647,7 @@ class InvoiceHtmlRenderer
         $parts = array_filter([
             $a->getStreetName(),
             $a->getAdditionalStreetName(),
-            trim($a->getPostalZone() . ' ' . $a->getCityName()),
+            trim(($a->getPostalZone() ?? '') . ' ' . ($a->getCityName() ?? '')),
             $a->getCountryCode(),
         ], static fn(?string $part): bool => $part !== null && $part !== '');
         if ($parts !== []) {
