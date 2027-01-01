@@ -366,9 +366,11 @@ Livrable : registre des règles avec statut, implémentation et test.
 
 ### Étape 7 — Stratégie de validation technique (XSD / Schematron / PHP)
 
-**Statut : à investiguer**
+**Statut : première vérification du dépôt effectuée ; aucun validateur XSD / Schematron opérationnel confirmé**
 
-La documentation du dépôt contient des traces d'une implémentation Schematron annoncée comme terminée, mais l'état réel doit être vérifié dans les fichiers actuels avant toute décision.
+La documentation du dépôt contient des traces d'une implémentation Schematron annoncée comme terminée, mais l'inspection de l'arbre Git courant ne confirme pas cette fonctionnalité. Les contrôles effectués le 2027-01-01 sont consignés en section 6.5.
+
+Première conclusion opérationnelle : le dépôt courant expose une validation PHP via InvoiceBase::validate() et des tests structurels XPath sur XML exporté. Il ne faut pas annoncer une validation XSD ou Schematron dans la version actuelle tant qu'une implémentation et son exécution en CI n'ont pas été retrouvées.
 
 À vérifier :
 - présence réelle des classes et ressources Schematron ;
@@ -495,17 +497,55 @@ Règles de calcul à examiner ensemble :
 
 La liste ci-dessus n'est pas le catalogue complet des règles. Utiliser la table officielle de la version cible pendant l'étape 6.
 
-### 6.5 État réel de la validation Schematron : à confirmer
+### 6.5 État réel de la validation XSD / Schematron : première vérification effectuée
 
-Le dépôt contient docs/IMPLEMENTATION_COMPLETE.md et docs/XSLT_TROUBLESHOOTING.md, qui décrivent une implémentation Schematron comme complète.
+**Statut : aucun validateur XSD / Schematron opérationnel confirmé dans le dépôt courant.**
 
-Lors de la première inspection du snapshot main :
-- Composer exige ext-dom, ext-xml et ext-libxml, mais pas ext-xsl ;
-- le fichier bin/validate-Invoice examiné importe la facture et appelle validate() ; ses options visibles portent sur JSON et les couleurs, pas sur --schematron ;
-- le code source SchematronValidator annoncé dans les anciens documents n'a pas été retrouvé via les premières recherches de code ;
-- la documentation annonce des options / fichiers qui ne correspondent pas au contenu examiné.
+L'ancienne documentation docs/IMPLEMENTATION_COMPLETE.md présente une implémentation Schematron comme achevée, avec des classes de validation, des commandes CLI, des règles EN 16931 / Peppol / UBL.BE et une couverture annoncée à 100 %. Cette documentation ne correspond pas à l'arbre de code observé sur main au début de ce chantier (commit cc15378ca2655b39beac5751f495fb993f938824).
 
-**Conclusion provisoire :** les documents Schematron semblent potentiellement obsolètes ou liés à une ancienne version du dépôt. Ne pas affirmer que Schematron est opérationnel ou absent avant un inventaire exhaustif de l'arbre Git, des ressources, des scripts et des workflows. Corriger la documentation seulement après avoir établi l'état réel.
+Vérifications effectuées :
+
+| Vérification | Constat observé | Conclusion |
+|---|---|---|
+| Répertoire src/Validation/ | Absent de l'arbre src/ courant | Aucune classe SchematronValidator trouvée à cet emplacement |
+| Ressources XSD / Schematron | Pas de répertoire resources/ à la racine du dépôt | Aucun jeu de schémas ou de règles versionné à cet emplacement |
+| composer.json | Pas de dépendance Schematron ; ext-xsl absent des exigences | L'installation ne garantit pas la disponibilité de XSLT |
+| bin/validate-Invoice | Options réelles limitées à --json, --no-color, -h/--help ; importe le XML et appelle validate() | Pas d'option Schematron / XSD dans le script inspecté |
+| Tests | tests/Unit et tests/Integration seulement ; pas de tests/Schematron | Aucune suite Schematron active trouvée |
+| tests/Integration/XmlValidationTest.php | Tests XPath sur les éléments et attributs de l'XML généré | Vérification ciblée de structure, pas validation contre un XSD ni exécution Schematron |
+| Workflow .github/workflows/ci.yml | Extensions DOM / libxml / SimpleXML / mbstring ; aucun XSL ; PHPUnit + PHPStan | Pas de validation XSD / Schematron visible dans ce workflow |
+| Workflow .github/workflows/tests.yml | Extensions DOM / XML / ZIP ; aucun XSL ; PHPUnit, PHPStan et exemples | Pas de validation XSD / Schematron visible dans ce workflow |
+| phpunit.xml actif | Suites Unit et Integration | Pas de suite Schematron active configurée |
+| phpunit.xml.old | Contient une ancienne suite Schematron | Fichier historique, pas la configuration PHPUnit active |
+
+La recherche de code du dépôt pour SchematronValidator n'a retrouvé que des références dans la documentation de dépannage ; la recherche de XSLTProcessor n'a pas montré d'implémentation PHP active dans src/. L'ancienne documentation décrit donc au minimum une fonctionnalité qui n'est pas présente dans l'arbre courant.
+
+**À ne pas confondre :**
+- InvoiceBase::validate() réalise des contrôles PHP sur l'objet.
+- tests/Integration/XmlValidationTest.php vérifie, par XPath, que certains éléments et attributs existent dans un XML produit par l'exporteur.
+- Une validation XSD contrôlerait la conformité syntaxique et structurelle au schéma UBL.
+- Une validation Schematron appliquerait les règles métier EN 16931, Peppol et éventuellement nationales.
+
+Les deux premiers mécanismes existent. Les deux derniers ne sont pas confirmés dans le dépôt courant.
+
+Conséquence pour la matrice : ne pas marquer les validations XSD ou Schematron comme couvertes. Les cellules correspondantes doivent rester « Absent » ou « À confirmer » jusqu'à l'ajout d'un validateur effectivement exécuté et testé. Les tests XPath existants peuvent être indiqués comme tests de structure ciblés, mais ils ne doivent pas être présentés comme une validation UBL complète.
+
+Suite à donner à l'étape 7 :
+1. vérifier s'il existe un historique Git ou une branche non fusionnée contenant réellement l'ancien validateur ;
+2. décider si la bibliothèque doit embarquer les XSD / règles ou dépendre d'artefacts officiels installés séparément ;
+3. sélectionner des artefacts versionnés correspondant précisément à Peppol BIS Billing 3.0.22-hotfix ;
+4. définir les exigences d'exécution (notamment ext-xsl, disponibilité des schémas et stratégie de cache) ;
+5. ajouter des tests d'intégration négatifs et positifs qui démontrent qu'une règle XSD ou Schematron est réellement exécutée ;
+6. intégrer cette validation dans au moins un job CI sans continue-on-error sur le contrôle de conformité lui-même.
+
+Ne pas supprimer ou réécrire les anciennes documentations dans cette passe : leur contenu doit d'abord être comparé à l'historique, puis corrigé dans un lot documentaire distinct.
+### Fichiers ajoutés à l'inspection lors de la passe du 2027-01-01
+
+- tests/Integration/XmlValidationTest.php : tests XPath sur la structure de l'XML exporté ; ce n'est pas un validateur XSD.
+- .github/workflows/ci.yml et .github/workflows/tests.yml : aucun job XSD / Schematron et aucune extension XSL installée.
+- phpunit.xml et phpunit.xml.old : seule la configuration active compte ; la suite Schematron n'apparaît que dans l'ancien fichier.
+- bin/validate-Invoice : aucune option Schematron / XSD présente dans la version examinée.
+- Arbre racine, src/ et tests/ : pas de répertoire resources/, pas de src/Validation/ ni de tests/Schematron/ dans l'arbre courant.
 
 ## 7. Fichiers du dépôt à examiner
 
@@ -553,7 +593,8 @@ La liste de modèles est une liste de départ, à compléter avec les classes ef
 
 | Date | Étape | Travail effectué | Résultat / reprise |
 |---|---|---|---|
-| 2027-01-01 | 0 — Cadrage | Référentiel Peppol 3.0.22 identifié ; premières classes, import/export et validations parcourus ; constats préliminaires consignés | Continuer par l'inventaire exhaustif du tree Invoice, puis remplir le mapping sans modifier le code |
+| 2027-01-01 | 0 — Cadrage | Référentiel Peppol 3.0.22-hotfix identifié ; premières classes, import/export et validations parcourus ; constats préliminaires consignés | Continuer par l'inventaire exhaustif du tree Invoice, puis remplir le mapping sans modifier le code |
+| 2027-01-01 | 1 à 7 — Première passe | Inventaire structurel du tree Invoice ajouté ; rapprochement initial des classes / importer / exporter ; cardinalités répétables et champs perdus relevés ; état XSD/Schematron vérifié dans le dépôt et la CI | Compléter la matrice détaillée BT par BT et vérifier chaque élément avec les tests / pages normatives |
 
 ---
 
@@ -925,7 +966,7 @@ Il faut ajouter des tests de round-trip couvrant BaseQuantity différent de 1 et
 | 4 — Export XML | Première passe des éléments générés | Compléter élément par élément et tester ordre / cardinalités / attributs |
 | 5 — Validation des valeurs | Non commencé en profondeur | Auditer les listes et validations existantes champ par champ |
 | 6 — Règles EN 16931 / Peppol / UBL.BE | Premiers écarts BR identifiés | Construire le registre des règles avec source et tests |
-| 7 — XSD / Schematron / PHP | Inventaire documentaire initial | Vérifier les classes réellement présentes, la CI, les scripts et ressources |
+| 7 — XSD / Schematron / PHP | Première vérification du dépôt effectuée : pas de validateur XSD/Schematron actif confirmé ; seuls validate() PHP et des tests XPath sont présents | Décider de l'architecture et du référentiel d'artefacts ; éventuellement vérifier l'historique Git |
 | 8 — Plan d'implémentation | Non commencé | Attendre la fin de l'audit |
 
 ### Fichiers réellement examinés pendant cette passe
@@ -936,7 +977,7 @@ Il faut ajouter des tests de round-trip couvrant BaseQuantity différent de 1 et
 - src/Models/InvoiceLine.php, Party.php, Address.php, PaymentInfo.php, AllowanceCharge.php, AttachedDocument.php, VatBreakdown.php et ElectronicAddress.php.
 - src/Formats/XmlImporter.php : fromUbl(), loadBasicData(), loadSeller(), loadBuyer(), loadAttachedDocuments(), loadPaymentInfo(), loadAllowanceCharges(), loadInvoiceLines(), loadDeclaredTotals(), loadDeclaredVatBreakdown() et getXPathValue().
 - src/Formats/XmlExporter.php : en-tête, périodes, références, documents joints, parties, adresse, livraison, paiement, allowances/charges, TaxTotal, LegalMonetaryTotal et InvoiceLine.
-- composer.json, bin/validate-Invoice, docs/IMPLEMENTATION_COMPLETE.md et docs/XSLT_TROUBLESHOOTING.md.
+- composer.json, bin/validate-Invoice, phpunit.xml, phpunit.xml.old, docs/IMPLEMENTATION_COMPLETE.md, docs/XSLT_TROUBLESHOOTING.md, tests/Integration/XmlValidationTest.php, .github/workflows/ci.yml et .github/workflows/tests.yml.
 
 ### Reprise immédiate
 
