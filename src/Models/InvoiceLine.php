@@ -158,6 +158,7 @@ class InvoiceLine {
      * @param string $vatCategory Catégorie de TVA (S, Z, E, etc.)
      * @param float $vatRate Taux de TVA en %
      * @param string|null $description Description détaillée
+     * @param array<AllowanceCharge> $lineAllowanceCharges Remises et majorations de ligne
      * @throws \InvalidArgumentException
      */
     public function __construct(
@@ -543,6 +544,7 @@ class InvoiceLine {
         return $this->lineVatAmount;
     }
 
+    /** @return array<AllowanceCharge> */
     public function getLineAllowanceCharges(): array {
         return $this->lineAllowanceCharges;
     }
