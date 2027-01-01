@@ -782,7 +782,7 @@ abstract class InvoiceBase implements \JsonSerializable
     /**
      * Remplace l'ensemble des blocs PaymentMeans.
      *
-     * @param array<PaymentInfo> $paymentInfos
+     * @param array<mixed> $paymentInfos
      */
     public function setPaymentInfos(array $paymentInfos): self
     {
