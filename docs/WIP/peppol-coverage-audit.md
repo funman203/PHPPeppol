@@ -1848,3 +1848,30 @@ Les tests de round-trip existants couvrent les valeurs usuelles (TVA, companyId,
 Les écarts ne se limitent pas à la cardinalité : l'usage de `companyId` comme identifiant générique peut confondre des données qui ont des fonctions distinctes. Une évolution de modèle éventuelle devrait séparer au minimum les identifiants de partie, l'identifiant d'enregistrement légal et les identifiants fiscaux, chacun avec son scheme/code et sa cardinalité. Il n'est toutefois pas nécessaire d'introduire immédiatement toutes les collections UBL facultatives : il faut d'abord examiner des factures entrantes réelles, notamment françaises et luxembourgeoises, et décider quels identifiants sont utiles à conserver.
 
 Aucune modification fonctionnelle n'est proposée ici. Les comportements de retour anticipé et les pertes silencieuses doivent être considérés comme des candidats à des tests dédiés, particulièrement en mode lenient.
+
+### 14.7 Analyse détaillée de CommodityClassification et AdditionalItemProperty
+
+#### BG-32 — CommodityClassification (BT-158)
+
+- Le modèle `InvoiceLine` ne possède qu'un seul `itemClassificationCode` et un seul `itemClassificationListId`.
+- L'import XPath récupère les occurrences `cac:CommodityClassification/cbc:ItemClassificationCode`, mais ne traite que le premier nœud.
+- Le texte du code et l'attribut `listID` sont conservés. Si `listID` est absent ou vide, la valeur `STI` est utilisée par défaut.
+- Les autres attributs éventuels du code, notamment `listVersionID`, `listAgencyID`, `listAgencyName` et `listName`, ne sont pas représentés dans le modèle.
+- L'export ne produit qu'un seul groupe `CommodityClassification` et écrit uniquement `listID` sur `ItemClassificationCode`.
+- Les occurrences supplémentaires et les attributs non modélisés sont donc perdus sans anomalie spécifique.
+
+#### BG-31 — AdditionalItemProperty
+
+- Aucun champ ou objet correspondant à `cac:AdditionalItemProperty` n'a été repéré dans `InvoiceLine`.
+- L'import ne lit pas les propriétés complémentaires d'article.
+- L'export ne les produit pas.
+- Les noms et valeurs de propriété, ainsi que les éventuelles unités et métadonnées associées, ne peuvent donc pas être conservés lors d'un import puis d'un export.
+- Aucun avertissement spécifique n'est émis pour cette perte.
+
+#### Évaluation
+
+La limitation de `CommodityClassification` est circonscrite : elle concerne les factures contenant plusieurs classifications ou des métadonnées de listes qui dépassent `listID`. Il n'est pas nécessaire de la corriger si les applications utilisatrices n'exploitent qu'une classification par article.
+
+L'absence de `AdditionalItemProperty` est plus large, mais ce groupe sert à transporter des caractéristiques complémentaires propres aux articles. Son utilité dépend fortement du domaine métier et des factures entrantes. Avant d'ajouter un modèle générique de propriétés, il serait préférable de collecter quelques exemples réels et de vérifier si ces informations ont une valeur opérationnelle pour les applications qui utilisent la bibliothèque.
+
+Aucune modification fonctionnelle n'est proposée à ce stade. Les deux cas doivent rester documentés comme pertes silencieuses potentielles en import strict comme en import lenient.
