@@ -125,7 +125,7 @@ class ApplicationResponseExporter
             $lineReference = $dom->createElementNS(self::NS_CAC, 'cac:LineReference');
             $lineId = $line['lineId'];
             if ($lineId === null || trim($lineId) === '') {
-                throw new \\InvalidArgumentException('LineID requis pour exporter un LineResponse');
+                throw new \InvalidArgumentException('LineID requis pour exporter un LineResponse');
             }
             $this->addCbc($dom, $lineReference, 'LineID', $lineId);
             $lineResponse->appendChild($lineReference);
