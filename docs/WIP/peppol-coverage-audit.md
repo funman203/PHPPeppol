@@ -902,6 +902,69 @@ Cette section est une première passe issue de la lecture du code. Elle ne rempl
 
 ---
 
+
+### 11.6 Matrice détaillée initiale des éléments racine
+
+Cette matrice est volontairement limitée aux éléments directs de l'Invoice et à leurs groupes principaux. Elle constitue une première cartographie opérationnelle ; les éléments enfants de chaque groupe et les règles normatives associées restent à détailler.
+
+| Référence | Élément UBL | Modèle PHP | Import XML | Export XML | Validation / tests actuels | État provisoire |
+|---|---|---|---|---|---|---|
+| BT-24 | cbc:CustomizationID | Pas de propriété InvoiceBase ; valeur configurée sur XmlExporter | Présent dans la liste des éléments connus, mais non conservé | Exporté depuis customizationId | XmlValidationTest::testCustomizationIdPresent vérifie la présence, pas la provenance / valeur importée | Partiel |
+| BT-23 | cbc:ProfileID | Pas de propriété InvoiceBase ; valeur configurée sur XmlExporter | Présent dans la liste des éléments connus, mais non conservé | Exporté depuis profileId | XmlValidationTest::testProfileIdPresent vérifie la présence | Partiel |
+| BT-1 | cbc:ID | invoiceNumber | Lecture initiale par XPath et constructeur | cbc:ID | testInvoiceNumberPresent ; testRoundTripChampsRacine | Couvert pour l'usage courant ; attributs / contraintes de contenu à approfondir |
+| BT-2 | cbc:IssueDate | issueDate | Lecture initiale par XPath et constructeur | cbc:IssueDate | testIssueDateFormatYYYYMMDD ; testRoundTripChampsRacine | Présent ; validation de date dans le constructeur |
+| BT-9 | cbc:DueDate | dueDate | loadBasicData() | addDocumentHeader() | Couvert indirectement par les fixtures de round-trip ; cas négatifs / BR exact à compléter | Présent |
+| BT-3 | cbc:InvoiceTypeCode | invoiceTypeCode | Lecture initiale par XPath et constructeur | addDocumentHeader() | Pas de test dédié dans XmlValidationTest | Présent ; liste de codes à vérifier contre la version cible |
+| BT-22 | cbc:Note | invoiceNote | loadBasicData() | addDocumentHeader() | Pas de test dédié identifié | Présent |
+| BT-7 | cbc:TaxPointDate | Absent | Non lu ; élément racine non reconnu en lenient | Non exporté | Aucun test identifié | Absent |
+| BT-5 | cbc:DocumentCurrencyCode | documentCurrencyCode | Lecture initiale par XPath et constructeur | addDocumentHeader() | Tests de montants contrôlent currencyID, pas la couverture générale de BT-5 | Présent ; liste ISO limitée à auditer |
+| BT-6 | cbc:TaxCurrencyCode | Absent | Non lu ; élément racine non reconnu en lenient | Non exporté | Aucun test identifié | Absent |
+| BT-19 | cbc:AccountingCost | buyerAccountingReference | loadBasicData() | addDocumentHeader() | Test round-trip de références à vérifier pour ce champ précis | Présent |
+| BT-10 | cbc:BuyerReference | buyerReference | loadBasicData() | addDocumentHeader() | Test round-trip de références à vérifier pour ce champ précis | Présent |
+| BG-14 | cac:InvoicePeriod | invoicePeriodStartDate / invoicePeriodEndDate | loadBasicData() | addInvoicePeriod() | testRoundTripInvoicePeriod | Partiel : DescriptionCode / BT-8 non modélisé |
+| BT-13 / BT-14 | cac:OrderReference | purchaseOrderReference / salesOrderReference | loadBasicData() lit le premier ID et le premier SalesOrderID | addOrderReference() | testRoundTripReferences | Partiel : règle de sentinelle NA à vérifier ; pas d'extension de cardinalité nécessaire dans le tree |
+| BG-3 | cac:BillingReference | precedingInvoiceNumber / precedingInvoiceDate, une seule référence | loadBasicData() lit la première occurrence | addPrecedingInvoiceReference() émet une seule occurrence | testRoundTripReferences | Partiel : modèle et import/export ne couvrent pas 0..n |
+| BT-16 | cac:DespatchDocumentReference | despatchAdviceReference | loadBasicData() | addReferences() | testRoundTripReferences | Présent pour l'occurrence autorisée |
+| BT-15 | cac:ReceiptDocumentReference | receivingAdviceReference | loadBasicData() | addReferences() | testRoundTripReferences | Présent pour l'occurrence autorisée |
+| BT-17 | cac:OriginatorDocumentReference | Absent | Non lu et non listé dans knownInvoiceElements | Non exporté | Aucun test identifié | Absent |
+| BT-12 | cac:ContractDocumentReference | contractReference | loadBasicData() | addReferences() | testRoundTripReferences | Présent pour l'occurrence autorisée |
+| BG-24 | cac:AdditionalDocumentReference | attachedDocuments[] / AttachedDocument | Boucle sur les occurrences, mais uniquement si EmbeddedDocumentBinaryObject présent | Boucle sur les documents embarqués | Pas de test couvrant ExternalReference / URI ou conservation de l'ID | Partiel |
+| BT-11 | cac:ProjectReference | projectReference | loadBasicData() | addProjectReference() | testRoundTripReferences | Présent pour l'occurrence autorisée |
+| BG-4 | cac:AccountingSupplierParty | seller: Party | loadSeller() avec conditions de présence restrictives | addSellerParty() | Tests seller de XmlValidationTest et testRoundTripCompanyLegalForm | Partiel ; le groupe Party est sous-modélisé |
+| BG-7 | cac:AccountingCustomerParty | buyer: Party | loadBuyer() avec conditions de présence restrictives | addBuyerParty() | Tests buyer / seller et testRoundTripCompanyLegalForm | Partiel ; le groupe Party est sous-modélisé |
+| BG-10 | cac:PayeeParty | Absent | Non lu | Non exporté | Aucun test identifié | Absent |
+| BG-11 | cac:TaxRepresentativeParty | Absent | Non lu | Non exporté | Aucun test identifié | Absent |
+| BG-13 | cac:Delivery | deliveryDate seulement | loadBasicData() lit ActualDeliveryDate | addDelivery() émet ActualDeliveryDate | Pas de test dédié identifié | Partiel |
+| BG-16 | cac:PaymentMeans | paymentInfo: PaymentInfo unique | loadPaymentInfo() lit le premier PaymentMeans et nécessite un IBAN | addPaymentMeans() émet un seul bloc et nécessite un IBAN | testRoundTripPaiementVirement | Partiel : modèle incompatible avec 0..n et cas carte / mandat absents |
+| BT-20 | cac:PaymentTerms/cbc:Note | paymentTerms | loadPaymentInfo() lit aussi le premier PaymentTerms/Note ; loadBasicData ne traite pas ce champ | addPaymentTerms() | Couvert dans un round-trip de paiement si présent ; test exact à rattacher | Présent |
+| BG-20 / BG-21 | cac:AllowanceCharge document | allowanceCharges[] | loadAllowanceCharges() boucle sur les enfants directs | addAllowanceCharges() boucle sur la collection | testRoundTripRemiseDocument et tests de calcul associés | Présent pour la structure principale ; règles de détails à auditer |
+| BT-110 / BT-111 | cac:TaxTotal | totalVatAmount + vatBreakdown[] ; pas de deuxième montant TVA en devise comptable | loadDeclaredTotals() lit le premier TaxAmount ; loadDeclaredVatBreakdown() lit les sous-totaux | addTaxTotals() émet exactement un TaxTotal | testUneSeuleBaliseTaxTotalContientToutesLesVentilations ; tests de round-trip TVA | Présent pour le cas standard ; BT-6 / BT-111 absents |
+| BG-23 | cac:TaxTotal/cac:TaxSubtotal | vatBreakdown[] / VatBreakdown | loadDeclaredVatBreakdown() boucle sur les TaxSubtotal du premier TaxTotal | addTaxTotals() boucle sur les ventilations | testUneSeuleBaliseTaxTotalContientToutesLesVentilations ; tests lenient de RoundTripTest | Présent pour les ventilations standards ; texte BT-121 non conservé |
+| BG-22 | cac:LegalMonetaryTotal | Totaux scalaires principaux | loadDeclaredTotals() charge les montants principaux | addMonetaryTotals() exporte les montants principaux | testLegalMonetaryTotalObligatoires, testMontantsAvecCurrencyId, tests de calcul | Partiel : BT-114 PayableRoundingAmount absent |
+| BG-25 | cac:InvoiceLine | invoiceLines[] / InvoiceLine | loadInvoiceLines() boucle sur les occurrences | addInvoiceLines() boucle sur les occurrences | Tests lignes de XmlValidationTest et nombreux tests RoundTripTest | Partiel : plusieurs enfants et sous-groupes restent manquants |
+
+**Remarque sur les tests :** les noms cités ci-dessus désignent des tests effectivement présents au moment de la première passe. Ils ne démontrent que leur assertion propre ; par exemple un test de présence de TaxTotal ne démontre ni les cardinalités multi-occurences ni la conformité du groupe complet au schéma.
+
+### 11.7 Lacunes de tests déjà identifiées
+
+Créer ultérieurement des tests ciblés pour au minimum :
+- plusieurs BillingReference et ordre de sortie UBL ;
+- plusieurs PaymentMeans, et PaymentMeans sans IBAN (carte / mandat) ;
+- TaxCurrencyCode + deuxième TaxTotal contenant BT-111 et aucun TaxSubtotal ;
+- PayableRoundingAmount BT-114 ;
+- TaxPointDate BT-7 et InvoicePeriod/DescriptionCode BT-8 ;
+- OriginatorDocumentReference BT-17 ;
+- PayeeParty BG-10 et TaxRepresentativeParty BG-11 ;
+- PartyIdentification répétables, plusieurs PartyTaxScheme du vendeur, PartyName distinct de RegistrationName, contacts nom/téléphone ;
+- adresse avec CountrySubentity et AddressLine ;
+- AdditionalDocumentReference avec ExternalReference/URI, ID et DocumentTypeCode préservés ;
+- CommodityClassification multiple, listVersionID, AdditionalItemProperty ;
+- InvoiceLine/AccountingCost ;
+- Price/BaseQuantity différent de 1 et Price/AllowanceCharge discount ;
+- conservation du texte d'exonération BT-121 importé ;
+- import strict et lenient de champs optionnels non reconnus, en particulier la différence de comportement et la remontée des anomalies.
+
+
 ## 12. Observations précises sur l'importateur / exportateur
 
 ### 12.1 Répétitions : getXPathValue ne récupère que la première occurrence
@@ -981,7 +1044,7 @@ Il faut ajouter des tests de round-trip couvrant BaseQuantity différent de 1 et
 
 ### Reprise immédiate
 
-La prochaine session doit reprendre à l'étape 2 avec une matrice détaillée et vérifiable. Priorités :
+La prochaine session doit reprendre à l'étape 2 avec une matrice leaf-by-leaf des groupes complexes. La section 11.6 constitue la première matrice opérationnelle des éléments racine. Priorités :
 
 1. Compléter le mapping leaf-by-leaf en partant de la section 10, en ajoutant BT exact, nom de propriété PHP, méthode d'import et méthode d'export.
 2. Confirmer toutes les observations de section 11 et 12 par références de code et tests existants ; ne pas créer de nouvelles fonctionnalités à ce stade.
