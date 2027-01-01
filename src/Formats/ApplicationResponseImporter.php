@@ -201,7 +201,7 @@ class ApplicationResponseImporter
         $nodes = $context ? $xpath->query($query, $context) : $xpath->query($query);
         if ($nodes !== false && $nodes->length > 0) {
             $node = $nodes->item(0);
-            $val = trim($node?->nodeValue ?? '');
+            $val = trim($node->nodeValue ?? '');
             return $val !== '' ? $val : $default;
         }
         return $default;
