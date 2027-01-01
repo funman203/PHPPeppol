@@ -20,7 +20,7 @@ use Peppol\Exceptions\ImportWarningException;
 /**
  * Importateur XML UBL 2.1
  *
- * Parse un document XML UBL 2.1 et crée une instance de facture EN 16931.
+ * Parse un document XML UBL 2.1 (Invoice ou CreditNote) et crée le modèle EN 16931 correspondant.
  *
  * Deux modes d'import :
  *
@@ -47,7 +47,7 @@ class XmlImporter
     // =========================================================================
 
     /**
-     * Importe une facture depuis un contenu XML UBL 2.1 ou un chemin de fichier
+     * Importe une facture ou une note de crédit depuis un contenu XML UBL 2.1 ou un chemin de fichier
      *
      * En mode strict (défaut) :
      *   Toute donnée invalide lève une \InvalidArgumentException.
@@ -64,7 +64,7 @@ class XmlImporter
      * @param string|null $targetClass Classe cible à instancier (auto-détectée si null)
      * @param bool        $strict      true = mode strict (défaut), false = mode lenient
      *
-     * @return InvoiceBase Facture importée
+     * @return InvoiceBase Facture ou note de crédit importée
      *
      * @throws \InvalidArgumentException     En mode strict si le XML est invalide ou une donnée est incorrecte
      * @throws ImportWarningException        En mode lenient si des écarts ou anomalies sont détectés
