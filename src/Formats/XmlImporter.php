@@ -1268,7 +1268,7 @@ class XmlImporter
 
     /**
      * Exécute une requête XPath et transforme une expression invalide en exception.
-     * @return \DOMNodeList<\DOMNode|\DOMNameSpaceNode>
+     * @return \DOMNodeList<\DOMNode>
      */
     private static function queryNodes(\DOMXPath $xpath, string $query, ?\DOMNode $contextNode = null): \DOMNodeList
     {
@@ -1276,6 +1276,9 @@ class XmlImporter
         if ($nodes === false) {
             throw new \RuntimeException(sprintf('Expression XPath invalide : %s', $query));
         }
+        // Toutes les expressions utilisées ici ciblent des éléments/attributs,
+        // jamais l'axe namespace qui peut produire des DOMNameSpaceNode.
+        /** @var \DOMNodeList<\DOMNode> $nodes */
         return $nodes;
     }
 
