@@ -269,9 +269,13 @@ CSS;
             $html .= '<div class="pr-subsection"><h3>' . $this->e($labels['line_diagnostics']) . '</h3><table class="pr-diagnostics"><thead><tr>';
             $html .= '<th>' . $this->e($labels['line']) . '</th><th>' . $this->e($labels['code']) . '</th><th>' . $this->e($labels['description']) . '</th></tr></thead><tbody>';
             foreach ($document->getLineResponses() as $line) {
+                $description = $line['description'];
+                if ($line['reasonText'] !== null) {
+                    $description .= ($description !== '' ? "\n" : '') . $line['reasonText'];
+                }
                 $html .= '<tr><td>' . $this->e($line['lineId'] ?? '—') . '</td><td>'
                     . $this->e($line['reasonCode'] ?? $line['code'] ?? '—') . '</td><td>'
-                    . $this->e($line['description']) . '</td></tr>';
+                    . nl2br($this->e($description)) . '</td></tr>';
             }
             $html .= '</tbody></table></div>';
         }
