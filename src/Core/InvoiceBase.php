@@ -1012,16 +1012,15 @@ abstract class InvoiceBase implements \JsonSerializable
     }
 
     /**
-     * Compare les totaux déclarés (LegalMonetaryTotal) aux totaux recalculés depuis les lignes
+     * Compare les totaux et ventilations TVA déclarés dans le XML aux valeurs
+     * recalculées depuis les lignes et les AllowanceCharge.
      *
-     * Retourne un tableau d'écarts pour les champs dont la différence dépasse le seuil.
-     * Retourne un tableau vide si aucun importedTotals n'a été chargé.
+     * Retourne les écarts détectés, ou un tableau vide si les données importées
+     * sont cohérentes avec le recalcul.
      *
-     * Les AllowanceCharge sont intégrés dans le recalcul.
-     *
-     * @param float $threshold Seuil de tolérance en unités monétaires (défaut : 0.02 = 2 centimes)
      * @return array<string, array{declared:float, calculated:float, diff:float}>
-     *         Clés possibles : 'taxExclusive', 'taxInclusive', 'taxAmount'
+     *         Les clés simples désignent les totaux globaux ; les clés
+     *         'vatBreakdown.*' désignent les bases ou montants des TaxSubtotal.
      */
     public function checkImportedTotals(): array
     {
@@ -1361,9 +1360,9 @@ abstract class InvoiceBase implements \JsonSerializable
     /**
      * Restaure les totaux déclarés dans le XML comme valeurs actives de la facture.
      *
-     * Appelé en mode lenient quand des écarts sont détectés entre les totaux
-     * déclarés par l'émetteur et les totaux recalculés depuis les lignes.
-     * L'objet retourné reflète alors ce que l'émetteur a déclaré, pas le recalcul.
+     * Appelé en mode lenient quand des écarts sont détectés entre les montants
+     * déclarés par l'émetteur et les valeurs recalculées depuis les lignes.
+     * Restaure les totaux globaux et les ventilations TVA déclarées dans le XML.
      */
     public function restoreImportedTotals(): void
     {
