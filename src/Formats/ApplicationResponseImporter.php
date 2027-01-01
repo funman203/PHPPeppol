@@ -103,7 +103,7 @@ class ApplicationResponseImporter
         }
 
         foreach ($docResponseNodes as $drNode) {
-            if (!$drNode instanceof \DOMNode) {
+            if (!$drNode instanceof \DOMElement) {
                 continue;
             }
             $dr = self::parseDocumentResponse($xpath, $drNode);
@@ -151,7 +151,7 @@ class ApplicationResponseImporter
         $lineNodes = $xpath->query('cac:LineResponse', $node);
         if ($lineNodes) {
             foreach ($lineNodes as $lineNode) {
-                if (!$lineNode instanceof \DOMNode) {
+                if (!$lineNode instanceof \DOMElement) {
                     continue;
                 }
                 $lineDesc = self::xval($xpath, 'cac:Response/cbc:Description', null, $lineNode);
