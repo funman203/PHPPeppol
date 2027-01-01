@@ -655,7 +655,7 @@ class InvoiceHtmlRenderer
         foreach (array_filter([
             $this->label('vat_label') => $party->getVatId(),
             $this->label('company_id') => $party->getCompanyId(),
-            $party->getCompanyLegalForm() ? '' : null => $party->getCompanyLegalForm(),
+            '' => $party->getCompanyLegalForm(),
             '✉' => $party->getEmail(),
         ]) as $tagLabel => $tagValue) {
             $html .= '<span class="pep-tag">'
