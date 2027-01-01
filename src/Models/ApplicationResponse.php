@@ -98,8 +98,8 @@ class ApplicationResponse
         InvoiceBase $invoice,
         string $responseCode,
         ?string $description = null
-    ): static {
-        $ar = new static(
+    ): self {
+        $ar = new self(
             'AR-' . $invoice->getInvoiceNumber(),
             date('Y-m-d'),
             self::CUSTOMIZATION_IMR,
@@ -274,8 +274,8 @@ class ApplicationResponse
         if ($sellerVatId !== null) {
             $receiverEndpoint = $this->receiverParty['endpointId'];
             if ($receiverEndpoint !== null) {
-                $receiverClean = preg_replace('/[^0-9]/', '', $receiverEndpoint);
-                $sellerClean = preg_replace('/[^0-9]/', '', $sellerVatId);
+                $receiverClean = preg_replace('/[^0-9]/', '', $receiverEndpoint) ?? '';
+                $sellerClean = preg_replace('/[^0-9]/', '', $sellerVatId) ?? '';
                 if (
                     $sellerClean !== '' && $receiverClean !== ''
                     && !str_contains($receiverClean, $sellerClean)
@@ -294,8 +294,8 @@ class ApplicationResponse
         if ($buyerVatId !== null) {
             $senderEndpoint = $this->senderParty['endpointId'];
             if ($senderEndpoint !== null) {
-                $senderClean = preg_replace('/[^0-9]/', '', $senderEndpoint);
-                $buyerClean = preg_replace('/[^0-9]/', '', $buyerVatId);
+                $senderClean = preg_replace('/[^0-9]/', '', $senderEndpoint) ?? '';
+                $buyerClean = preg_replace('/[^0-9]/', '', $buyerVatId) ?? '';
                 if (
                     $buyerClean !== '' && $senderClean !== ''
                     && !str_contains($senderClean, $buyerClean)
