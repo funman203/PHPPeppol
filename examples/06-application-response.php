@@ -10,14 +10,14 @@ declare(strict_types=1);
  * leur sémantique.
  */
 
-require_once __DIR__ . '/../vendor/autoload.php';
-
 use Peppol\Formats\ApplicationResponseExporter;
 use Peppol\Formats\ApplicationResponseHtmlRenderer;
 use Peppol\Formats\ApplicationResponseImporter;
 use Peppol\Models\ApplicationResponse;
 use Peppol\Models\DocumentResponse;
 use Peppol\Models\ResponseStatus;
+
+require_once __DIR__ . '/../vendor/autoload.php';
 
 // -----------------------------------------------------------------------------
 // 1. Importer une réponse reçue depuis Peppol
