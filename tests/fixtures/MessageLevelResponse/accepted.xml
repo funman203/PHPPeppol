@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?><ns4:ApplicationResponse xmlns="urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2" xmlns:ns2="urn:oasis:names:specification:ubl:schema:xsd:CommonExtensionComponents-2" xmlns:ns3="urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2" xmlns:ns4="urn:oasis:names:specification:ubl:schema:xsd:ApplicationResponse-2">
+    <CustomizationID>urn:fdc:peppol.eu:poacc:trns:mlr:3</CustomizationID>
+    <ProfileID>urn:fdc:peppol.eu:poacc:bis:mlr:3</ProfileID>
+    <ID>MSG-001</ID>
+    <IssueDate>2026-12-01</IssueDate>
+    <IssueTime>00:00:00</IssueTime>
+    <ns3:SenderParty>
+        <EndpointID schemeID="0208">0123456789</EndpointID>
+    </ns3:SenderParty>
+    <ns3:ReceiverParty>
+        <EndpointID schemeID="0208">0123456788</EndpointID>
+    </ns3:ReceiverParty>
+    <ns3:DocumentResponse>
+        <ns3:Response>
+            <ResponseCode>AP</ResponseCode>
+        </ns3:Response>
+        <ns3:DocumentReference>
+            <ID>1a1230a1-a1b2-1234-87ed-123456aa7890</ID>
+        </ns3:DocumentReference>
+    </ns3:DocumentResponse>
+</ns4:ApplicationResponse>
