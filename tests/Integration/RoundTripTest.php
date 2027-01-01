@@ -306,6 +306,7 @@ class RoundTripTest extends TestCase
     public function testImportLenientPreserveDeclaredVatBreakdownWhenInconsistent(): void
     {
         $original = new \PeppolInvoice('INV-VAT-IMPORT-001', '2025-03-15');
+        $original->setDueDate('2025-04-15');
         $original->setSeller($this->makeParty('Vendeur SA', 'BE0123456789'));
         $original->setBuyer($this->makeParty('Acheteur SPRL', 'BE0987654321'));
         $original->addInvoiceLine(new InvoiceLine('1', 'Prestation', 1.0, 'C62', 100.00, 'S', 21.0));
