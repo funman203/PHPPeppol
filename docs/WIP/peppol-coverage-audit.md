@@ -1704,12 +1704,12 @@ Les observations historiques des sections précédentes sont conservées pour re
 | BT-20 / précision décimale | PR #7 corrige le formatage export des prix unitaires, pourcentages et quantités afin de ne pas les tronquer artificiellement à deux décimales ; les Amount restent à deux décimales. Les limites du stockage en float et l'arrondi de certains constructeurs de montants demeurent. | Se reporter à `docs/WIP/decimal-precision-and-rounding.md` ; ne pas présenter la correction comme une prise en charge de décimales arbitraires exactes. |
 | PHPStan | PR #11 rend PHPStan niveau 8 bloquant dans les deux workflows ; PR #12 met PHPStan à 2.4.x avec Bleeding Edge, sans relâcher le niveau ni les contrôles CI. | La migration PHPStan est terminée ; PR #12 est fusionnée. |
 
-### 14.1 État confirmé des groupes restant à auditer
+### 14.1 État confirmé des groupes de cardinalité
 
 La lecture du code de `main` confirme que plusieurs écarts de cardinalité relevés dans l'audit initial subsistent :
 
-- **BG-3 BillingReference** : `InvoiceBase` expose toujours une seule référence précédente (`precedingInvoiceNumber` / `precedingInvoiceDate`) ; `loadBasicData()` lit une occurrence via `getXPathValue()`, et l'exporteur émet une seule occurrence.
-- **BG-16 PaymentMeans** : `InvoiceBase` expose un seul `PaymentInfo`. L'import charge BT-20 indépendamment, mais ne représente un `PaymentMeans` que lorsqu'un IBAN est trouvé ; l'export n'émet le bloc que si `PaymentInfo` et IBAN sont présents. Les moyens multiples et les cas carte/mandat restent hors modèle.
+- **BG-3 BillingReference** : `InvoiceBase` expose toujours une seule référence précédente (`precedingInvoiceNumber` / `precedingInvoiceDate`) ; l'import lit les premières valeurs globales et l'exporteur émet une seule occurrence. L'analyse détaillée de 14.5 relève en plus un risque de dissociation entre l'ID et la date.
+- **BG-16 PaymentMeans** : `InvoiceBase` expose un seul `PaymentInfo`. L'import charge BT-20 indépendamment, mais extrait les champs des PaymentMeans par recherches XPath globales distinctes ; l'export n'émet le bloc que si un IBAN est présent. Les moyens multiples et les moyens sans compte ne sont pas préservés. Voir l'analyse détaillée de 14.5.
 - **PartyIdentification / PartyTaxScheme** : `Party` ne possède pas de collection d'identifiants ni de collection de régimes fiscaux. L'export construit au plus un `PartyIdentification` depuis `companyId` et un `PartyTaxScheme` depuis `vatId`. Les attributs `schemeID` ne sont pas conservés pour ces identifiants.
 - **CommodityClassification** : `InvoiceLine` ne possède qu'un seul code et un seul `listID` ; l'import prend le premier `ItemClassificationCode`, l'export n'en émet qu'un. `listVersionID` n'est pas conservé.
 - **AdditionalItemProperty** : aucune propriété dédiée ni chemin d'import/export n'a été repéré dans `InvoiceLine` / `XmlImporter` / `XmlExporter`.
@@ -1719,7 +1719,7 @@ Ces écarts sont des constats de couverture, pas des demandes automatiques de d�
 ### 14.2 Priorité de poursuite
 
 1. Vérifier précisément le comportement d'import/export des attributs `currencyID`, `unitCode`, `schemeID`, `mimeCode` : lesquels sont ignorés, remplacés par défaut ou validés, et dans quels chemins strict / lenient.
-2. Terminer l'analyse des groupes de cardinalité déjà identifiés : `BillingReference`, `PaymentMeans`, `PartyIdentification`, `PartyTaxScheme`, `CommodityClassification`, `AdditionalItemProperty`.
+2. Poursuivre l'analyse des groupes de cardinalité qui restent à examiner : `PartyIdentification`, `PartyTaxScheme`, `CommodityClassification`, `AdditionalItemProperty`. Les constats détaillés pour `BillingReference` et `PaymentMeans` figurent en 14.5.
 3. Distinguer les pertes silencieuses des données qui déclenchent déjà une anomalie en mode lenient ; ne pas modifier le contrat strict/lenient sans tests dédiés.
 4. Garder les limitations BT-6 / BT-111 (devise comptable TVA) documentées comme non prises en charge ; le cas reste rare pour les factures émises par l'utilisateur, mais peut être rencontré à l'import.
 
