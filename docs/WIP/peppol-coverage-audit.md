@@ -1875,3 +1875,37 @@ La limitation de `CommodityClassification` est circonscrite : elle concerne les 
 L'absence de `AdditionalItemProperty` est plus large, mais ce groupe sert à transporter des caractéristiques complémentaires propres aux articles. Son utilité dépend fortement du domaine métier et des factures entrantes. Avant d'ajouter un modèle générique de propriétés, il serait préférable de collecter quelques exemples réels et de vérifier si ces informations ont une valeur opérationnelle pour les applications qui utilisent la bibliothèque.
 
 Aucune modification fonctionnelle n'est proposée à ce stade. Les deux cas doivent rester documentés comme pertes silencieuses potentielles en import strict comme en import lenient.
+
+
+### 14.8 Synthèse transversale et ordre de priorité
+
+La première passe met en évidence une distinction essentielle : les absences de champs facultatifs ne présentent pas toutes le même risque. Les problèmes les plus importants sont ceux qui peuvent rendre l'objet importé incomplet ou lui attribuer des données qui ne correspondent pas au même groupe XML.
+
+#### A. À traiter en premier : fiabilité de l'import
+
+1. **Vendeur et acheteur omis entièrement** : les conditions de retour anticipé de loadSeller() et loadBuyer() sont trop globales. Une TVA absente ou une adresse partielle ne devrait pas entraîner la perte de tous les autres attributs de la partie. Construire ce qui est disponible et signaler séparément les données manquantes.
+2. **BillingReference** : les recherches globales indépendantes de l'ID et de la date peuvent associer deux éléments issus de références différentes. Lire chaque InvoiceDocumentReference comme un groupe indivisible. C'est un défaut de cohérence, même avant d'envisager une collection complète.
+3. **PaymentMeans** : les champs extraits par XPath global peuvent provenir de blocs différents. Lire chaque PaymentMeans indépendamment ; ne pas imposer un IBAN à tout moyen de paiement représentable.
+4. **currencyID** : les attributs des montants ne sont pas contrôlés. Un montant portant une devise différente de BT-5 risque d'être importé puis réémis dans la devise du document. Ajouter au minimum un contrôle et une anomalie explicite.
+5. **Pièces jointes** : les échecs de lecture (MIME, nom de fichier ou Base64) peuvent entraîner une omission silencieuse. Le mode lenient doit signaler la pièce jointe ignorée ; le comportement strict doit être défini et testé.
+
+Ces points peuvent être traités en améliorant l'import et les anomalies sans nécessairement introduire immédiatement de grandes collections dans l'API publique.
+
+#### B. À confirmer avec des factures réelles : évolution du modèle
+
+- **Identifiants de partie** : séparer PartyIdentification, PartyLegalEntity/CompanyID et PartyTaxScheme/CompanyID, avec leurs schemes. C'est probablement le sujet de modèle le plus important pour l'interopérabilité entre logiciels et pays, mais il faut examiner des factures belges, françaises et luxembourgeoises avant de figer les classes et méthodes publiques.
+- **BillingReference[]** : collection nécessaire pour conserver plusieurs références et leur ordre si ce cas est rencontré. Conserver éventuellement les méthodes scalaires historiques comme façade de compatibilité.
+- **PaymentMeans[]** : collection nécessaire pour préserver plusieurs moyens. Les cartes et mandats peuvent rester non pris en charge si les flux réels n'en ont pas l'usage.
+- **CommodityClassification[]** : collection et métadonnées de liste seulement si des factures réelles en ont besoin.
+
+#### C. Acceptable en l'état, sous surveillance
+
+- AdditionalItemProperty, Price/BaseQuantity, Price/AllowanceCharge, PayableRoundingAmount, contacts complets, adresse étendue, PayeeParty, TaxRepresentativeParty, cartes et mandats : ne pas implémenter par simple recherche de parité avec le tree UBL. Exiger un exemple réel ou un besoin métier.
+- BT-6 / BT-111 : la devise comptable TVA reste une limitation assumée pour les factures émises par les applications actuelles. Elle demeure un risque possible à l'import, mais ne justifie pas à elle seule une évolution immédiate.
+- Précision numérique : la PR #7 a corrigé le formatage des champs non-Amount et documenté les limites du float. Elle ne fournit pas une représentation décimale arbitraire exacte. Préserver la distinction entre Amount à deux décimales, prix/quantités/taux à précision adaptée, et valeurs déclarées dans le XML lors d'un import lenient.
+
+#### D. Règle de conduite pour les corrections
+
+Pour chaque cas : partir d'un XML réel anonymisé ; identifier la donnée perdue ou altérée ; définir le comportement strict et lenient ; ajouter un test ciblé ; vérifier le round-trip ; préserver les totaux déclarés à l'import lenient. Une correction de fiabilité de l'import peut précéder une refonte du modèle, mais elle ne doit pas masquer les données non représentables : celles-ci doivent être conservées ou signalées explicitement.
+
+Cette synthèse termine la première passe d'analyse. Les priorités proposées sont des recommandations de fiabilisation, pas des changements fonctionnels déjà approuvés.
