@@ -23,17 +23,17 @@ class Address
     /**
      * @var string Ligne d'adresse (BT-35, BT-50)
      */
-    private string $streetName;
+    private ?string $streetName;
     
     /**
      * @var string Ville (BT-37, BT-52)
      */
-    private string $cityName;
+    private ?string $cityName;
     
     /**
      * @var string Code postal (BT-38, BT-53)
      */
-    private string $postalZone;
+    private ?string $postalZone;
     
     /**
      * @var string Code pays ISO 3166-1 alpha-2 (BT-40, BT-55)
@@ -48,17 +48,17 @@ class Address
     /**
      * Constructeur
      * 
-     * @param string $streetName Rue/adresse
-     * @param string $cityName Ville
-     * @param string $postalZone Code postal
+     * @param string|null $streetName Rue/adresse
+     * @param string|null $cityName Ville
+     * @param string|null $postalZone Code postal
      * @param string $countryCode Code pays (ex: BE, FR, DE)
      * @param string|null $additionalStreetName Complément d'adresse
      * @throws \InvalidArgumentException
      */
     public function __construct(
-        string $streetName,
-        string $cityName,
-        string $postalZone,
+        ?string $streetName,
+        ?string $cityName,
+        ?string $postalZone,
         string $countryCode,
         ?string $additionalStreetName = null
     ) {
@@ -69,19 +69,19 @@ class Address
         $this->additionalStreetName = $additionalStreetName;
     }
     
-    private function setStreetName(string $streetName): void
+    private function setStreetName(?string $streetName): void
     {
         // BT-35 est facultatif dans le modèle Peppol générique.
         $this->streetName = $streetName;
     }
     
-    private function setCityName(string $cityName): void
+    private function setCityName(?string $cityName): void
     {
         // BT-37 est facultatif dans le modèle Peppol générique.
         $this->cityName = $cityName;
     }
     
-    private function setPostalZone(string $postalZone): void
+    private function setPostalZone(?string $postalZone): void
     {
         // BT-38 est facultatif dans le modèle Peppol générique.
         $this->postalZone = $postalZone;
@@ -129,9 +129,9 @@ class Address
     }
     
     // Getters
-    public function getStreetName(): string { return $this->streetName; }
-    public function getCityName(): string { return $this->cityName; }
-    public function getPostalZone(): string { return $this->postalZone; }
+    public function getStreetName(): ?string { return $this->streetName; }
+    public function getCityName(): ?string { return $this->cityName; }
+    public function getPostalZone(): ?string { return $this->postalZone; }
     public function getCountryCode(): string { return $this->countryCode; }
     public function getAdditionalStreetName(): ?string { return $this->additionalStreetName; }
 }
