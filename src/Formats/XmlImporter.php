@@ -941,7 +941,7 @@ class XmlImporter
 
             // BT-157 — Identifiant standard article (EAN/GTIN)
             $standardItemNodes = self::queryNodes($xpath, 'cac:Item/cac:StandardItemIdentification/cbc:ID', $lineNode);
-            if ($standardItemNodes && $standardItemNodes->length > 0) {
+            if ($standardItemNodes->length > 0) {
                 $standardItemNode = $standardItemNodes->item(0);
                 $standardItemId = trim($standardItemNode?->nodeValue ?? '');
                 $standardSchemeId = ($standardItemNode instanceof \DOMElement) ? ($standardItemNode->getAttribute('schemeID') ?: '0160') : '0160';
@@ -952,7 +952,7 @@ class XmlImporter
 
             // BT-158 — Code de classification article
             $classificationNodes = self::queryNodes($xpath, 'cac:Item/cac:CommodityClassification/cbc:ItemClassificationCode', $lineNode);
-            if ($classificationNodes && $classificationNodes->length > 0) {
+            if ($classificationNodes->length > 0) {
                 $classificationNode = $classificationNodes->item(0);
                 $classificationCode = trim($classificationNode?->nodeValue ?? '');
                 $listId = ($classificationNode instanceof \DOMElement) ? ($classificationNode->getAttribute('listID') ?: 'STI') : 'STI';
@@ -1139,7 +1139,7 @@ class XmlImporter
     ): void {
         $breakdown = [];
         $seenKeys = [];
-        $taxSubtotals = $xpath->query('/ubl:Invoice/cac:TaxTotal/cac:TaxSubtotal');
+        $taxSubtotals = self::queryNodes($xpath, '/ubl:Invoice/cac:TaxTotal/cac:TaxSubtotal');
 
         foreach ($taxSubtotals as $taxSubtotal) {
             $category = self::getXPathValue($xpath, 'cac:TaxCategory/cbc:ID', null, $taxSubtotal);
@@ -1223,7 +1223,7 @@ class XmlImporter
         \DOMXPath $xpath
     ): void {
         $breakdowns = $invoice->getVatBreakdown();
-        $taxSubtotals = $xpath->query('/ubl:Invoice/cac:TaxTotal/cac:TaxSubtotal');
+        $taxSubtotals = self::queryNodes($xpath, '/ubl:Invoice/cac:TaxTotal/cac:TaxSubtotal');
 
         foreach ($taxSubtotals as $taxSubtotal) {
             $category = self::getXPathValue($xpath, 'cac:TaxCategory/cbc:ID', null, $taxSubtotal);
@@ -1264,6 +1264,7 @@ class XmlImporter
 
     /**
      * Exécute une requête XPath et transforme une expression invalide en exception.
+     * @return \DOMNodeList<\DOMNode>
      */
     private static function queryNodes(\DOMXPath $xpath, string $query, ?\DOMNode $contextNode = null): \DOMNodeList
     {
