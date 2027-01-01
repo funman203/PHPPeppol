@@ -524,9 +524,8 @@ class XmlImporter
     /**
      * Charge les documents joints (BG-24)
      *
-     * Critère de sélection : tout cac:AdditionalDocumentReference contenant
-     * un cac:Attachment / cbc:EmbeddedDocumentBinaryObject avec contenu,
-     * mimeCode et filename est chargé. Les autres sont ignorés silencieusement.
+     * Charge les pièces jointes intégrées et les références externes des
+     * cac:AdditionalDocumentReference. Les URI externes ne sont jamais téléchargées.
      *
      * @param InvoiceBase $invoice
      * @param \DOMXPath   $xpath
@@ -548,9 +547,11 @@ class XmlImporter
             );
             if ($uri !== null && $uri !== '') {
                 $id = self::getXPathValue($xpath, 'cbc:ID', null, $docNode);
-                $invoice->addExternalDocumentReference(
-                    new ExternalDocumentReference($uri, $id, $description, $documentType)
-                );
+                if ($id !== null && $id !== '') {
+                    $invoice->addExternalDocumentReference(
+                        new ExternalDocumentReference($uri, $id, $description, $documentType)
+                    );
+                }
                 continue;
             }
 
