@@ -323,9 +323,7 @@ class XmlExporter
                 'cac:AdditionalDocumentReference'
             );
 
-            if ($reference->getId() !== null) {
-                $this->addElement($xml, $additionalDoc, 'cbc:ID', $reference->getId());
-            }
+            $this->addElement($xml, $additionalDoc, 'cbc:ID', $reference->getId());
             if ($reference->getDocumentType() !== null) {
                 $this->addElement($xml, $additionalDoc, 'cbc:DocumentTypeCode', $reference->getDocumentType());
             }
