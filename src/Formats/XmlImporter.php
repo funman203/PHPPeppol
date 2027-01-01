@@ -199,8 +199,8 @@ class XmlImporter
      *
      * @param InvoiceBase $invoice
      * @param \DOMXPath   $xpath
-          * @param array<string> $anomalies
-*/
+     * @param array<string> $anomalies
+     */
     private static function loadBasicData(InvoiceBase $invoice, \DOMXPath $xpath, bool $strict, array &$anomalies): void
     {
         // BT-9 — Date d'échéance
@@ -381,8 +381,8 @@ class XmlImporter
      *
      * @param InvoiceBase $invoice
      * @param \DOMXPath   $xpath
-          * @param array<string> $anomalies
-*/
+     * @param array<string> $anomalies
+     */
     private static function loadSeller(InvoiceBase $invoice, \DOMXPath $xpath, bool $strict, array &$anomalies): void
     {
         $basePath = '//cac:AccountingSupplierParty/cac:Party';
@@ -464,8 +464,8 @@ class XmlImporter
      *
      * @param InvoiceBase $invoice
      * @param \DOMXPath   $xpath
-          * @param array<string> $anomalies
-*/
+     * @param array<string> $anomalies
+     */
     private static function loadBuyer(InvoiceBase $invoice, \DOMXPath $xpath, bool $strict, array &$anomalies): void
     {
         $basePath = '//cac:AccountingCustomerParty/cac:Party';
