@@ -91,7 +91,7 @@ class DocumentResponse
     public function getReferenceIssueDate(): ?string { return $this->referenceIssueDate; }
     /** @return list<ResponseStatus> */
     public function getStatuses(): array { return $this->statuses; }
-    /** @return list<array{lineId: string|null, code: string|null, description: string, reasonCode: string|null, reasonCodeListId: string|null}> */
+    /** @return list<array{lineId: string|null, code: string|null, description: string, reasonCode: string|null, reasonCodeListId: string|null, reasonText: string|null}> */
     public function getLineResponses(): array { return $this->lineResponses; }
 
     public function isAccepted(): bool
