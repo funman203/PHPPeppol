@@ -114,7 +114,7 @@ class ApplicationResponse
     {
         return $this->customizationId === self::CUSTOMIZATION_INVOICE_RESPONSE;
     }
-    /** Backward-compatible name for the previous generic invoice-response check. */
+    /** Legacy helper identifying the former Invoice Message Response transaction. */
     public function isImr(): bool
     {
         return $this->customizationId === self::CUSTOMIZATION_IMR;
