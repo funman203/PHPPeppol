@@ -694,14 +694,24 @@ class XmlExporter
             $this->addElement($xml, $taxCategory, 'cbc:ID', $vat->getCategory());
             $this->addElement($xml, $taxCategory, 'cbc:Percent', $this->formatDecimal($vat->getRate()));
 
-            if ($vat->getExemptionReason()) {
-                $this->addElement($xml, $taxCategory, 'cbc:TaxExemptionReasonCode', $vat->getExemptionReason());
-                $this->addElement(
-                    $xml,
-                    $taxCategory,
-                    'cbc:TaxExemptionReason',
-                    InvoiceConstants::VAT_EXEMPTION_REASONS[$vat->getExemptionReason()] ?? ''
-                );
+            if ($vat->getExemptionReason() !== null || $vat->getExemptionReasonText() !== null) {
+                if ($vat->getExemptionReason() !== null) {
+                    $this->addElement(
+                        $xml,
+                        $taxCategory,
+                        'cbc:TaxExemptionReasonCode',
+                        $vat->getExemptionReason()
+                    );
+                }
+
+                // Préserver le texte source BT-120 lorsqu'il est disponible.
+                // Sinon, conserver le comportement historique : description du code VATEX.
+                $reasonText = $vat->getExemptionReasonText()
+                    ?? InvoiceConstants::VAT_EXEMPTION_REASONS[$vat->getExemptionReason() ?? '']
+                    ?? '';
+                if ($reasonText !== '') {
+                    $this->addElement($xml, $taxCategory, 'cbc:TaxExemptionReason', $reasonText);
+                }
             }
 
             $taxSchemeVat = $xml->createElementNS(
