@@ -1,10 +1,10 @@
 <?php
 
 /**
- * Exemple 1: Création d'une facture basique UBL.BE
- * 
+ * Exemple 1: Création d'une facture basique
+ *
  * Cet exemple montre comment créer une facture électronique complète
- * conforme à la norme UBL.BE 1.0 (Belgique)
+ * conforme à la norme EN 16931
  */
 
 require_once __DIR__ . '/../vendor/autoload.php';
@@ -31,7 +31,7 @@ $invoice->setSellerFromData(
     countryCode: 'BE',
     companyId: '0477.472.701',
     email: 'facturation@acme.be',
-    electronicAddressScheme: '0106', // KBO-BCE Belgique (obligatoire UBL.BE)
+    electronicAddressScheme: '0106', // KBO-BCE Belgique
     electronicAddress: '0477472701'
 );
 
@@ -44,7 +44,7 @@ $invoice->setBuyerFromData(
     cityName: 'Bruxelles',
     countryCode: 'BE',
     vatId: 'BE0987654321',
-    electronicAddressScheme: '9925', // Numéro TVA (obligatoire UBL.BE)
+    electronicAddressScheme: '9925', // Numéro TVA
     electronicAddress: 'BE0987654321'
 );
 

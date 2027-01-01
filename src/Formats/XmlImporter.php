@@ -6,7 +6,6 @@ namespace Peppol\Formats;
 
 use Peppol\Core\InvoiceBase;
 use Peppol\Standards\EN16931Invoice;
-use Peppol\Standards\UblBeInvoice;
 use Peppol\Models\Address;
 use Peppol\Models\ElectronicAddress;
 use Peppol\Models\Party;
@@ -19,8 +18,7 @@ use Peppol\Exceptions\ImportWarningException;
 /**
  * Importateur XML UBL 2.1
  *
- * Parse un document XML UBL 2.1 et crée une instance de facture
- * (EN16931Invoice ou UblBeInvoice selon le CustomizationID détecté).
+ * Parse un document XML UBL 2.1 et crée une instance de facture EN 16931.
  *
  * Deux modes d'import :
  *
@@ -47,10 +45,6 @@ class XmlImporter
 
     /**
      * Importe une facture depuis un contenu XML UBL 2.1 ou un chemin de fichier
-     *
-     * Auto-détecte le type de facture depuis cbc:CustomizationID :
-     *   - Contient 'UBL.BE' → UblBeInvoice
-     *   - Sinon → EN16931Invoice
      *
      * En mode strict (défaut) :
      *   Toute donnée invalide lève une \InvalidArgumentException.
@@ -101,7 +95,7 @@ class XmlImporter
 
         // Auto-détection du type si non spécifié
         if ($targetClass === null) {
-            $targetClass = self::detectInvoiceType($xpath);
+            $targetClass = EN16931Invoice::class;
         }
 
         // Extraction des données obligatoires
@@ -159,34 +153,9 @@ class XmlImporter
             }
         }
 
-        // Chargement des données spécifiques UBL.BE (après calcul des totaux)
-        if ($invoice instanceof UblBeInvoice) {
-            self::loadUblBeSpecificData($invoice, $xpath);
-        }
-
         return $invoice;
     }
 
-    // =========================================================================
-    // Détection du type de facture
-    // =========================================================================
-
-    /**
-     * Détecte le type de facture depuis le cbc:CustomizationID
-     *
-     * @param \DOMXPath $xpath
-     * @return string Nom complet de la classe à instancier
-     */
-    private static function detectInvoiceType(\DOMXPath $xpath): string
-    {
-        $customizationId = self::getXPathValue($xpath, '//cbc:CustomizationID', '');
-
-        if (strpos($customizationId, 'UBL.BE') !== false) {
-            return UblBeInvoice::class;
-        }
-
-        return EN16931Invoice::class;
-    }
 
     // =========================================================================
     // Données de base
@@ -1048,36 +1017,6 @@ class XmlImporter
         $invoice->setPrepaidAmount($prepaid);
     }
 
-    // =========================================================================
-    // Données spécifiques UBL.BE
-    // =========================================================================
-
-    /**
-     * Charge les données spécifiques à la norme UBL.BE
-     *
-     * Éléments chargés :
-     *   - BuyerReference (BT-10) : déjà chargé dans loadBasicData, synchronisé ici si besoin
-     *   - PaymentTerms (BT-20) : lus depuis cac:PaymentTerms/cbc:Note dans loadPaymentInfo
-     *   - VatExemptionReason (BT-121) : premier code d'exonération trouvé dans un TaxSubtotal
-     *
-     * @param UblBeInvoice $invoice
-     * @param \DOMXPath    $xpath
-     */
-    private static function loadUblBeSpecificData(UblBeInvoice $invoice, \DOMXPath $xpath): void
-    {
-        // BT-121 — Raison d'exonération TVA
-        $exemptionReason = self::getXPathValue(
-            $xpath,
-            '//cac:TaxSubtotal/cac:TaxCategory/cbc:TaxExemptionReasonCode'
-        );
-        if ($exemptionReason) {
-            try {
-                $invoice->setVatExemptionReason($exemptionReason);
-            } catch (\Exception $e) {
-                // Code non reconnu — on ignore
-            }
-        }
-    }
 
     // =========================================================================
     // Helper XPath

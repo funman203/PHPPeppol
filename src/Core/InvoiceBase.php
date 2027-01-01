@@ -16,7 +16,7 @@ use Peppol\Models\AllowanceCharge;
  * Classe de base abstraite pour les factures électroniques
  *
  * Fournit la structure commune à toutes les implémentations de factures
- * (EN 16931, UBL.BE, Peppol, etc.)
+ * (EN 16931, Peppol, etc.)
  *
  * Implémente \JsonSerializable pour permettre la sérialisation directe
  * via json_encode() dans les webservices.
@@ -70,7 +70,6 @@ abstract class InvoiceBase implements \JsonSerializable
 
     /**
      * @var string|null Référence acheteur (BT-10)
-     *                  Obligatoire pour UBL.BE si pas de référence commande (BT-13)
      */
     protected ?string $buyerReference = null;
 
@@ -435,7 +434,7 @@ abstract class InvoiceBase implements \JsonSerializable
     /**
      * Définit la référence acheteur
      *
-     * BT-10 — Obligatoire pour UBL.BE si pas de référence commande (BT-13)
+     * BT-10 — Référence acheteur
      *
      * @param string $buyerReference Référence libre de l'acheteur
      * @return self
@@ -1058,7 +1057,7 @@ abstract class InvoiceBase implements \JsonSerializable
      * Valide la facture selon les règles de base EN 16931
      *
      * Les sous-classes peuvent surcharger cette méthode pour ajouter
-     * des validations spécifiques (UBL.BE, Peppol…).
+     * des validations spécifiques (Peppol…).
      *
      * Règles vérifiées :
      *   - BR-01 : Numéro de facture obligatoire

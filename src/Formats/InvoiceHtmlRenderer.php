@@ -8,7 +8,7 @@ use Peppol\Core\InvoiceBase;
 use Peppol\Models\Party;
 
 /**
- * Rendu HTML exhaustif d'une facture Peppol BIS 3.0 / UBL.BE
+ * Rendu HTML exhaustif d'une facture Peppol BIS 3.0
  *
  * Utilisation :
  *

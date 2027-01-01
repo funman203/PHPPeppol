@@ -89,7 +89,6 @@ final class InvoiceConstants
         'VATEX-EU-IC' => 'Livraison intracommunautaire',
         'VATEX-EU-G' => 'Exportation hors UE',
         'VATEX-EU-O' => 'Hors champ d\'application de la TVA',
-        'VATEX-BE-SMALL' => 'Petite entreprise exemptée (Belgique)'
     ];
     
     /**
@@ -114,15 +113,9 @@ final class InvoiceConstants
         '0195' => 'Registre de Commerce et des Sociétés (Luxembourg)',
         '0196' => 'Icelandic VAT number',
         '9925' => 'Numéro TVA (prefixé par code pays)',
-        '9956' => 'Belgian Crossroad Bank of Enterprises',
         '9938' => 'Numéro de TVA Luxembourgeois'
     ];
     
-    /**
-     * Taux de TVA belges standards
-     * @var array<float>
-     */
-    public const BE_VAT_RATES = [21.0, 12.0, 6.0, 0.0];
     
 /**
  * Codes d'unité de mesure selon UN/ECE Recommendation 20
@@ -490,10 +483,6 @@ public const UNIT_CODES_SHORT = [
      */
     public const CUSTOMIZATION_PEPPOL = 'urn:cen.eu:en16931:2017#compliant#urn:fdc:peppol.eu:2017:poacc:billing:3.0';
     
-    /**
-     * Identifiant de personnalisation pour UBL.BE 1.0
-     */
-    public const CUSTOMIZATION_UBL_BE = 'urn:cen.eu:en16931:2017#conformant#urn:UBL.BE:1.0.0.20180214';
     
     /**
      * Identifiant de profil Peppol

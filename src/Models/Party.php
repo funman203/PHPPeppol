@@ -132,17 +132,6 @@ class Party
         return $this;
     }
 
-    /**
-     * Vérifie si cette partie est un vendeur belge
-     * 
-     * @return bool
-     */
-    public function isBelgianSeller(): bool
-    {
-        return $this->address->getCountryCode() === 'BE' &&
-            $this->vatId !== null &&
-            $this->validateBelgianVat($this->vatId);
-    }
 
     /**
      * Valide la partie

@@ -6,13 +6,12 @@ namespace Peppol\Formats;
 
 use Peppol\Core\InvoiceBase;
 use Peppol\Core\InvoiceConstants;
-use Peppol\Standards\UblBeInvoice;
 
 /**
  * Exportateur XML UBL 2.1
  *
  * Génère un document XML UBL 2.1 conforme à la norme EN 16931
- * et aux spécifications Peppol BIS ou UBL.BE
+ * et aux spécifications Peppol BIS
  *
  * @package Peppol\Formats
  * @version 1.1
@@ -55,9 +54,6 @@ class XmlExporter
 
     private function detectCustomizationId(): string
     {
-        if ($this->invoice instanceof UblBeInvoice) {
-            return InvoiceConstants::CUSTOMIZATION_UBL_BE;
-        }
         return InvoiceConstants::CUSTOMIZATION_PEPPOL;
     }
 
