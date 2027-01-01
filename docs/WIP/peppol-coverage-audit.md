@@ -504,7 +504,7 @@ Les contrôles suivants sont des candidats prioritaires, car la règle officiell
 
 - **PEPPOL-EN16931-R003** : BT-10 Buyer reference ou BT-13 Purchase order reference doit être présent. Les deux propriétés sont optionnelles et InvoiceBase::validate() ne vérifie pas qu'au moins une existe.
 - **PEPPOL-EN16931-R010 / R020** : adresse électronique Buyer BT-49 et Seller BT-34 obligatoires. Party::validate() possède un paramètre requireElectronicAddress, mais InvoiceBase::validate() l'appelle sans argument (false).
-- **BR-CO-25** : si BT-115 est positif, BT-9 ou BT-20 doit être fourni. Aucune vérification correspondante n'apparaît dans InvoiceBase::validate().
+- **BR-CO-25 ne s'applique plus à la cible 3.0.22** : cette règle a été retirée des artefacts EN 16931 1.3.16 et n'est donc pas un contrôle manquant dans PHPPeppol pour cette version. Ne pas l'ajouter au validateur PHP. La perte possible de BT-20 lors de certains imports reste néanmoins un défaut de conservation des données, indépendant de cette règle.
 - **BR-CO-26** : au moins l'un des identifiants Seller BT-29, BT-30 ou BT-31 doit être fourni. L'objet Party possède companyId / vatId, mais cette condition transversale n'est pas vérifiée par InvoiceBase::validate().
 - **BR-CO-18** : une facture doit contenir au moins une ventilation TVA BG-23. InvoiceBase::validate() valide les ventilations présentes mais ne vérifie pas explicitement que la collection est non vide.
 - **BR-CO-19 / BR-CO-20** : si une période de facture ou de ligne est utilisée, au moins une date de début ou de fin doit être fournie. Vérifier les setters actuels et ajouter des tests d'objet/XML.
@@ -617,23 +617,26 @@ La liste de modèles est une liste de départ, à compléter avec les classes ef
 | 2027-01-01 | 1 à 7 — Première passe | Inventaire structurel du tree Invoice ajouté ; rapprochement initial des classes / importer / exporter ; cardinalités répétables et champs perdus relevés ; état XSD/Schematron vérifié dans le dépôt et la CI | Compléter la matrice détaillée BT par BT et vérifier chaque élément avec les tests / pages normatives |
 | 2027-01-01 | 2 à 6 — Détail initial | Matrices des champs racine, Parties/Adresses, Paiements, Lignes/Articles/Prix ajoutées ; validators PHP et règles prioritaires BR / PEPPOL rapprochés | Continuer la couverture leaf-by-leaf et vérifier systématiquement les règles restantes contre les artefacts versionnés |
 | 2027-01-01 | 7 — XSD / Schematron | Tests, CI, Composer, CLI et arborescence contrôlés ; aucun validateur XSD / Schematron actif confirmé | Vérifier éventuellement l'historique Git, puis décider d'une stratégie de validation XSD / Schematron réellement exécutable |
-| 2027-01-01 | 5 / 6 — TVA | Distinction normative BT-120 (texte) / BT-121 (code) vérifiée ; comportement d'import/export/validation de VatBreakdown documenté, avec écarts BR-CL-22 et règles de catégories | Vérifier la liste VATEX actuelle et compléter les règles contextuelles de la matrice |
+| 2027-01-01 | 5 / 6 — TVA | Distinction normative BT-120 (texte) / BT-121 (code) vérifiée ; comportement d'import/export/validation de VatBreakdown documenté, avec écarts BR-CL-22 et règles de catégories | Vérifier la liste VATEX complète et les règles contextuelles ; BR-CO-25 retirée des contrôles cibles 3.0.22 |
 
 
 ---
 
 ## 9. Références
-- BT-120 — VAT exemption reason text (November 2026 release): https://docs.peppol.eu/poacc/billing/3.0/2026-Q4/syntax/ubl-invoice/cac-TaxTotal/cac-TaxSubtotal/cac-TaxCategory/cbc-TaxExemptionReason/
-- BT-121 — VAT exemption reason code / VATEX (November 2026 release): https://docs.peppol.eu/poacc/billing/3.0/2026-Q4/syntax/ubl-invoice/cac-TaxTotal/cac-TaxSubtotal/cac-TaxCategory/cbc-TaxExemptionReasonCode/
-- Règles VAT exemption (BR-CL-22, BR-S-10, BR-Z-10, BR-E-10, BR-AE-10, BR-IC-10, BR-G-10, BR-O-10): https://docs.peppol.eu/poacc/billing/3.0/2026-Q4/rules/ubl-tc434/
-- Règles globales de calcul EN 16931 (BR-CO-10 à BR-CO-26) : https://docs.peppol.eu/poacc/billing/3.0/2026-Q4/rules/ubl-tc434/
+- BR-AF-10 — VAT exemption reason interdit pour IGIC (catégorie L) : https://docs.peppol.eu/poacc/billing/3.0/rules/ubl-tc434/BR-AF-10/
+- BR-AG-10 — VAT exemption reason interdit pour IPSI (catégorie M) : https://docs.peppol.eu/poacc/billing/3.0/rules/ubl-tc434/BR-AG-10/
+- BR-CO-25 — supprimée des artefacts 1.3.16 utilisés en 3.0.22 : https://docs.peppol.eu/poac/eu/upcoming/pint-eu/specialized-release-notes/ (historique comparatif explicitant le retrait).
+- BT-120 — VAT exemption reason text (November 2026 release): https://docs.peppol.eu/poacc/billing/3.0/syntax/ubl-invoice/cac-TaxTotal/cac-TaxSubtotal/cac-TaxCategory/cbc-TaxExemptionReason/
+- BT-121 — VAT exemption reason code / VATEX (November 2026 release): https://docs.peppol.eu/poacc/billing/3.0/syntax/ubl-invoice/cac-TaxTotal/cac-TaxSubtotal/cac-TaxCategory/cbc-TaxExemptionReasonCode/
+- Règles VAT exemption (BR-CL-22, BR-S-10, BR-Z-10, BR-E-10, BR-AE-10, BR-IC-10, BR-G-10, BR-O-10): https://docs.peppol.eu/poacc/billing/3.0/rules/ubl-tc434/
+- Règles globales EN 16931 : https://docs.peppol.eu/poacc/billing/3.0/rules/ubl-tc434/ (tenir compte des retraits/ajouts de la release 3.0.22-hotfix, notamment BR-CO-25 retirée des artefacts 1.3.16).
 - PEPPOL-EN16931-R003 — buyer reference ou purchase order obligatoire : https://docs.peppol.eu/poacc/billing/3.0/2026-Q4/rules/ubl-peppol/PEPPOL-EN16931-R003/
 - PEPPOL-EN16931-R010 / R020 — endpoints électroniques Buyer / Seller : https://docs.peppol.eu/poacc/billing/3.0/2026-Q4/rules/ubl-peppol/
 - BR-CO-13 — formule du total HT : https://docs.peppol.eu/poacc/billing/3.0/rules/ubl-tc434/BR-CO-13/
-- BR-CO-17 — montant TVA par ventilation : https://docs.peppol.eu/poacc/billing/3.0/2026-Q4/rules/ubl-tc434/BR-CO-17/
-- BR-CO-23 / BR-CO-24 — raisons des remises et majorations de ligne : https://docs.peppol.eu/poacc/billing/3.0/2026-Q4/rules/ubl-tc434/BR-CO-23/
+- BR-CO-17 — montant TVA par ventilation : https://docs.peppol.eu/poacc/billing/3.0/rules/ubl-tc434/BR-CO-17/
+- BR-CO-23 / BR-CO-24 — raisons des remises et majorations de ligne : https://docs.peppol.eu/poacc/billing/3.0/rules/ubl-tc434/BR-CO-23/
 - PEPPOL-EN16931-R003 — buyer reference ou commande : https://docs.peppol.eu/poacc/billing/3.0/2026-Q4/rules/ubl-peppol/PEPPOL-EN16931-R003/
-- BR-CO-25 — date d'échéance ou conditions de paiement : https://docs.peppol.eu/poacc/billing/3.0/2023-Q4/rules/ubl-tc434/BR-CO-25/
+- BR-CO-25 — règle historique retirée dans les artefacts 1.3.16 ; ne pas appliquer à Peppol 3.0.22 : https://peppol.org/documentation/technical-documentation/post-award-documentation/ (release notes et versions publiées).
 - BR-CO-26 — identifiant vendeur requis : https://docs.peppol.eu/poacc/billing/3.0/rules/ubl-tc434/BR-CO-26/
 - Détails du groupe Seller Party : https://docs.peppol.eu/poacc/billing/3.0/2026-Q4/syntax/ubl-invoice/cac-AccountingSupplierParty/cac-Party/
 - Détails du groupe Buyer Party : https://docs.peppol.eu/poacc/billing/3.0/2026-Q4/syntax/ubl-invoice/cac-AccountingCustomerParty/cac-Party/
@@ -1113,7 +1116,7 @@ Cette section distingue quatre comportements qui ne doivent pas être confondus 
 | BT-34 / BT-49 adresse électronique | ElectronicAddress vérifie schemeID dans une liste et identifiant non vide ; Party.validate() peut exiger l'adresse avec un argument | PEPPOL-EN16931-R010 / R020 et règles SchemeID | Validation présente au niveau objet, mais InvoiceBase ne demande pas requireElectronicAddress=true |
 | BT-29 / BT-30 / BT-31 identifiants Seller | companyId / vatId peuvent être présents et leur format partiellement contrôlé | BR-CO-26, BR-CL-11, règles nationales d'identification | Absence de règle transversale « au moins un identifiant vendeur » ; pas de schemeID conservé/validé pour tous les identifiants |
 | BT-10 / BT-13 référence acheteur ou commande | Champs indépendants, tous deux optionnels | PEPPOL-EN16931-R003 | La condition « au moins l'un des deux » n'est pas validée |
-| BT-9 / BT-20 échéance / conditions | Date d'échéance vérifiée si elle est définie ; conditions de paiement champ texte | BR-CO-25 | Pas de contrôle lié au montant dû positif ; BT-20 est en outre perdu dans certains imports sans IBAN (cf. section 11.6) |
+| BT-9 / BT-20 échéance / conditions | Date d'échéance vérifiée si elle est définie ; conditions de paiement champ texte | Pas de BR-CO-25 dans EN 16931 1.3.16 / Peppol 3.0.22 | Pas de contrôle conditionnel attendu pour cette version ; BT-20 est néanmoins perdu dans certains imports sans IBAN (défaut de conservation des données, cf. section 11.6) |
 | BG-20 / BG-21 AllowanceCharge document | AllowanceCharge::validate() contrôle montant non négatif, catégorie, présence de base si pourcentage et cohérence base × taux | BR-CO-21 / BR-CO-22, BR-CO-33 à BR-CO-40, règles décimales | Contrôles métier partiels ; raison ou code raison obligatoire non vérifié |
 | BG-27 / BG-28 AllowanceCharge ligne | InvoiceLine contient une collection, mais InvoiceLine::validate() ne l'inspecte pas | BR-CO-23 / BR-CO-24, BR-41 à BR-44 | Les raisons obligatoires ne sont pas vérifiées ; validation récursive manquante |
 | BG-23 TaxSubtotal / BT-120 / BT-121 | VatBreakdown conserve le code BT-121 uniquement ; aucun champ pour le texte BT-120 | Import lit TaxExemptionReasonCode ; TaxExemptionReason est ignoré | Export écrit BT-121 puis reconstruit BT-120 depuis la description VATEX locale | VatBreakdown::validate() exige un code pour E/AE/K/G/O, sans valider l'appartenance VATEX ; InvoiceLine::setVatExemptionReason() vérifie le code via VAT_EXEMPTION_REASONS | Partiel : BR-CL-22 non garanti sur les objets VatBreakdown importés ; règles de présence/interdiction/correspondance selon catégorie incomplètes |
@@ -1145,7 +1148,7 @@ Une fois les mappings confirmés, les premiers contrôles PHP candidats sont :
 1. Référence acheteur ou commande présente (PEPPOL-EN16931-R003).
 2. EndpointID vendeur et acheteur requis, avec schemeID valide (PEPPOL-EN16931-R010 / R020 et règles SchemeID).
 3. Au moins un identifiant vendeur (BR-CO-26), avec validation du schemeID lorsqu'il existe.
-4. BT-9 ou BT-20 présent si BT-115 > 0 (BR-CO-25).
+4. Ne pas implémenter BR-CO-25 : elle est absente des artefacts 1.3.16 utilisés par Peppol 3.0.22. Vérifier séparément la conservation de BT-20 à l'import.
 5. Raison ou code raison sur chaque AllowanceCharge document et ligne (BR-CO-21 à BR-CO-24).
 6. Vérification des relations des totaux actifs, incluant BT-114 lorsque ce champ sera modélisé.
 7. Mutual exclusion BT-7 / BT-8, ainsi que code list UNCL2005 du BT-8.
@@ -1166,9 +1169,9 @@ Le vocabulaire normatif est le suivant :
 - Les règles de catégorie déterminent si un texte ou code est requis, interdit, ou doit exprimer le motif approprié.
 
 Références détaillées :
-- BT-120 : https://docs.peppol.eu/poacc/billing/3.0/2026-Q4/syntax/ubl-invoice/cac-TaxTotal/cac-TaxSubtotal/cac-TaxCategory/cbc-TaxExemptionReason/
-- BT-121 : https://docs.peppol.eu/poacc/billing/3.0/2026-Q4/syntax/ubl-invoice/cac-TaxTotal/cac-TaxSubtotal/cac-TaxCategory/cbc-TaxExemptionReasonCode/
-- BR-CL-22 et les règles de catégorie : https://docs.peppol.eu/poacc/billing/3.0/2026-Q4/rules/ubl-tc434/
+- BT-120 : https://docs.peppol.eu/poacc/billing/3.0/syntax/ubl-invoice/cac-TaxTotal/cac-TaxSubtotal/cac-TaxCategory/cbc-TaxExemptionReason/
+- BT-121 : https://docs.peppol.eu/poacc/billing/3.0/syntax/ubl-invoice/cac-TaxTotal/cac-TaxSubtotal/cac-TaxCategory/cbc-TaxExemptionReasonCode/
+- BR-CL-22 et les règles de catégorie : https://docs.peppol.eu/poacc/billing/3.0/rules/ubl-tc434/
 
 #### Comportement PHP observé
 
@@ -1179,14 +1182,26 @@ Références détaillées :
 5. XmlExporter::addTaxTotals() écrit le code BT-121 lorsqu'il est présent et reconstruit BT-120 à partir de InvoiceConstants::VAT_EXEMPTION_REASONS. Ce texte généré n'est pas le texte original fourni par le système source.
 6. VatBreakdown::requiresExemptionReason() retourne true pour E, AE, K, G, O. VatBreakdown::validate() exige donc un code BT-121 pour ces catégories, même si les règles Peppol de base acceptent un code BT-121 ou un texte BT-120. Le modèle est ainsi plus restrictif qu'une facture Peppol valide contenant seulement un texte BT-120.
 7. VatBreakdown::validate() ne vérifie pas que BT-121 appartient à la liste VATEX. Le constructeur et setExemptionReason() de VatBreakdown ne font pas non plus ce contrôle. Un code importé invalide peut donc ne pas être détecté par cette validation. Le contrôle de liste est réalisé uniquement par InvoiceLine::setVatExemptionReason() lors de la construction / modification d'une ligne, pas sur les ventilations importées existantes.
-8. Le contrôle requiresExemptionReason() ne vérifie pas l'interdiction d'un code ou texte d'exonération pour S (standard) et Z (zero rated), ni la correspondance sémantique du code au contexte de catégorie (par exemple VATEX-EU-G pour export). Ces aspects relèvent des règles BR-S-10, BR-Z-10, BR-E-10, BR-AE-10, BR-IC-10, BR-G-10, BR-O-10 et BR-CL-22.
+8. Le contrôle requiresExemptionReason() ne vérifie pas l'interdiction d'un code ou texte d'exonération pour S (standard), Z (zero rated), L (IGIC) et M (IPSI), ni la correspondance sémantique du code au contexte de catégorie (par exemple VATEX-EU-G pour export). Ces aspects relèvent des règles BR-S-10, BR-Z-10, BR-AF-10, BR-AG-10, BR-E-10, BR-AE-10, BR-IC-10, BR-G-10, BR-O-10 et BR-CL-22.
+
+#### Version de la liste VATEX : attention à ne pas mélanger 3.0.22 et 3.1.0
+
+L'audit cible Peppol BIS Billing **3.0.22-hotfix**. Les release notes distinguent explicitement :
+- 3.0.22-hotfix : ajout de VATEX-EU-135-1 à la liste VATEX (ce code est présent dans InvoiceConstants::VAT_EXEMPTION_REASONS) ;
+- 3.1.0 : ajout de 18 codes VATEX-ES pour l'usage domestique en Espagne, annoncés dans la release de novembre 2026 ; ces ajouts ne doivent pas être considérés comme obligatoires pour une implémentation qui cible strictement 3.0.22.
+
+Premier comptage du tableau InvoiceConstants::VAT_EXEMPTION_REASONS : **88 codes**, dont VATEX-EU-135-1 et aucun VATEX-ES. Cela est cohérent avec le delta annoncé pour la cible 3.0.22 ; ne pas ajouter les 18 codes espagnols dans ce chantier sans décision explicite de prendre aussi en charge 3.1.0. Le contrôle exact de chaque clé contre l'artefact officiel 3.0.22 reste à consigner avant de marquer BR-CL-22 comme complètement couvert.
+
+Références :
+- Release notes BIS Billing 3.0 (sections 3.0.22-hotfix et 3.1.0) : https://docs.peppol.eu/poacc/billing/3.0/release-notes/
+- Liste VATEX publiée pour le profil 3.0 : https://docs.peppol.eu/poacc/billing/3.0/codelist/vatex/
 
 #### État normatif à refléter dans la matrice
 
 | Règle | Exigence Peppol | Couverture PHP actuelle |
 |---|---|---|
 | BR-CL-22 | BT-121 doit appartenir à la liste CEF VATEX | Contrôle disponible sur InvoiceLine setter seulement ; pas garanti sur VatBreakdown et valeurs importées |
-| BR-S-10 / BR-Z-10 | Aucun BT-120 ni BT-121 pour les catégories S / Z | Pas de contrôle négatif identifié dans VatBreakdown::validate() |
+| BR-S-10 / BR-Z-10 / BR-AF-10 / BR-AG-10 | Aucun BT-120 ni BT-121 pour les catégories S / Z / L (IGIC) / M (IPSI) | Pas de contrôle négatif identifié dans VatBreakdown::validate() pour les ventilations construites ou importées |
 | BR-E-10 | Pour catégorie E, BT-120 ou BT-121 requis | Le modèle exige BT-121 uniquement : trop restrictif si BT-120 seul |
 | BR-AE-10 / BR-IC-10 / BR-G-10 / BR-O-10 | Le texte ou code doit exprimer le motif correspondant à la catégorie | Pas de validation contextuelle identifiée |
 | Round-trip du contenu | Conserver le BT-120 source lorsqu'il est fourni, et le BT-121 lorsqu'il est fourni | BT-121 seulement ; BT-120 source perdu et reconstruit depuis une constante |
@@ -1266,7 +1281,7 @@ Il faut ajouter des tests de round-trip couvrant BaseQuantity différent de 1 et
 | 2 — Modèle PHP | Première passe des classes principales et des groupes Party, Address, Payment, InvoiceLine effectuée ; matrices racine et sous-groupes ajoutées | Compléter les champs leaf-by-leaf restants (Tax, références, AdditionalDocumentReference, Price) et confirmer chaque cardinalité / attribut |
 | 3 — Import XML | Première passe des groupes racine et sous-groupes Party / Payment / InvoiceLine effectuée | Compléter Tax, LegalMonetaryTotal, documents joints et chaque attribut ; ajouter tests pour les occurrences répétables |
 | 4 — Export XML | Première passe des groupes racine et sous-groupes Party / Payment / InvoiceLine effectuée | Compléter Tax, LegalMonetaryTotal, documents joints et vérifier ordre / cardinalités / attributs |
-| 5 — Validation des valeurs | Contrôles de valeurs principales examinés ; analyse détaillée BT-120 / BT-121, VATEX et règles de catégories ajoutée | Comparer la liste VATEX embarquée à la version 3.0.22, puis poursuivre les autres code lists |
+| 5 — Validation des valeurs | Contrôles principaux examinés ; distinction BT-120 / BT-121 et comparaison de premier niveau des 88 codes VATEX avec les changements de version 3.0.22 / 3.1.0 consignées | Finaliser la comparaison exhaustive VATEX 3.0.22, puis poursuivre les autres code lists |
 | 6 — Règles EN 16931 / Peppol / UBL.BE | Première matrice des écarts de validate() ajoutée ; règles prioritaires R003, R010/R020, BR-CO-13 à 17, 18 à 26 identifiées | Compléter le registre exhaustif, distinguer règles générales et nationales et relier chaque règle à des tests positifs / négatifs |
 | 7 — XSD / Schematron / PHP | Première vérification du dépôt effectuée : pas de validateur XSD/Schematron actif confirmé ; seuls validate() PHP et des tests XPath sont présents | Décider de l'architecture et du référentiel d'artefacts ; éventuellement vérifier l'historique Git |
 | 8 — Plan d'implémentation | Non commencé | Attendre la fin de l'audit |
