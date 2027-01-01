@@ -95,22 +95,40 @@ class XmlImporter
             throw new \InvalidArgumentException("XML invalide: " . ($errors[0]->message ?? 'Erreur inconnue'));
         }
 
-        // Création du contexte XPath avec namespaces UBL
+        // Le namespace UBL dépend du type de document : Invoice et CreditNote
+        // ont chacun leur namespace de document, mais partagent CAC et CBC.
+        $root = $xml->documentElement;
+        if (!$root instanceof \DOMElement || !in_array($root->localName, ['Invoice', 'CreditNote'], true)) {
+            throw new \InvalidArgumentException('Le document UBL doit avoir une racine Invoice ou CreditNote');
+        }
+        $isCreditNote = $root->localName === 'CreditNote';
+        $expectedNamespace = $isCreditNote
+            ? 'urn:oasis:names:specification:ubl:schema:xsd:CreditNote-2'
+            : 'urn:oasis:names:specification:ubl:schema:xsd:Invoice-2';
+        if ($root->namespaceURI !== $expectedNamespace) {
+            throw new \InvalidArgumentException('Namespace UBL invalide pour le document ' . $root->localName);
+        }
+
         $xpath = new \DOMXPath($xml);
-        $xpath->registerNamespace('ubl', 'urn:oasis:names:specification:ubl:schema:xsd:Invoice-2');
+        $xpath->registerNamespace('ubl', $expectedNamespace);
         $xpath->registerNamespace('cac', 'urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2');
         $xpath->registerNamespace('cbc', 'urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2');
 
-        // Auto-détection du type si non spécifié
+        // Auto-détection de la classe cible à partir de la racine UBL.
         if ($targetClass === null) {
-            $targetClass = EN16931Invoice::class;
+            $targetClass = $isCreditNote ? \\PeppolCreditNote::class : EN16931Invoice::class;
         }
 
-        // Extraction des données obligatoires
-        $invoiceNumber = self::getXPathValue($xpath, '//cbc:ID');
-        $issueDate = self::getXPathValue($xpath, '//cbc:IssueDate');
-        $invoiceTypeCode = self::getXPathValue($xpath, '//cbc:InvoiceTypeCode', '380');
-        $currencyCode = self::getXPathValue($xpath, '//cbc:DocumentCurrencyCode', 'EUR');
+        // Extraction des données obligatoires. BT-3 porte un nom différent
+        // dans Invoice et CreditNote.
+        $invoiceNumber = self::getXPathValue($xpath, '/ubl:*/cbc:ID');
+        $issueDate = self::getXPathValue($xpath, '/ubl:*/cbc:IssueDate');
+        $invoiceTypeCode = self::getXPathValue(
+            $xpath,
+            $isCreditNote ? '/ubl:*/cbc:CreditNoteTypeCode' : '/ubl:*/cbc:InvoiceTypeCode',
+            $isCreditNote ? '381' : '380'
+        );
+        $currencyCode = self::getXPathValue($xpath, '/ubl:*/cbc:DocumentCurrencyCode', 'EUR');
 
         if (empty($invoiceNumber) || empty($issueDate)) {
             throw new \InvalidArgumentException(
@@ -234,19 +252,19 @@ class XmlImporter
         }
 
         // BT-10 — Référence acheteur
-        $buyerRef = self::getXPathValue($xpath, '/ubl:Invoice/cbc:BuyerReference');
+        $buyerRef = self::getXPathValue($xpath, '/ubl:*/cbc:BuyerReference');
         if ($buyerRef) {
             $invoice->setBuyerReference($buyerRef);
         }
 
         // BT-13 — Référence commande acheteur
-        $orderRef = self::getXPathValue($xpath, '/ubl:Invoice/cac:OrderReference/cbc:ID');
+        $orderRef = self::getXPathValue($xpath, '/ubl:*/cac:OrderReference/cbc:ID');
         if ($orderRef) {
             $invoice->setPurchaseOrderReference($orderRef);
         }
 
         // BT-14 — Référence ordre de vente vendeur
-        $salesOrderRef = self::getXPathValue($xpath, '/ubl:Invoice/cac:OrderReference/cbc:SalesOrderID');
+        $salesOrderRef = self::getXPathValue($xpath, '/ubl:*/cac:OrderReference/cbc:SalesOrderID');
         if ($salesOrderRef) {
             $invoice->setSalesOrderReference($salesOrderRef);
         }
@@ -276,13 +294,13 @@ class XmlImporter
         }
 
         // BT-19 — Référence comptable acheteur
-        $accountingCost = self::getXPathValue($xpath, '/ubl:Invoice/cbc:AccountingCost');
+        $accountingCost = self::getXPathValue($xpath, '/ubl:*/cbc:AccountingCost');
         if ($accountingCost) {
             $invoice->setBuyerAccountingReference($accountingCost);
         }
 
         // BT-22 — Note facture (enfant direct de Invoice, pas dans cac:PaymentTerms)
-        $note = self::getXPathValue($xpath, '/ubl:Invoice/cbc:Note');
+        $note = self::getXPathValue($xpath, '/ubl:*/cbc:Note');
         if ($note) {
             $invoice->setInvoiceNote($note);
         }
@@ -293,7 +311,7 @@ class XmlImporter
         // date d'un groupe suivant.
         $billingReferenceNode = self::queryNodes(
             $xpath,
-            '/ubl:Invoice/cac:BillingReference/cac:InvoiceDocumentReference'
+            '/ubl:*/cac:BillingReference/cac:InvoiceDocumentReference'
         )->item(0);
 
         if ($billingReferenceNode !== null) {
@@ -317,8 +335,8 @@ class XmlImporter
         }
 
         // BG-14 — Période de facturation en-tête (BT-73 + BT-74)
-        $periodStart = self::getXPathValue($xpath, '//ubl:Invoice/cac:InvoicePeriod/cbc:StartDate');
-        $periodEnd = self::getXPathValue($xpath, '//ubl:Invoice/cac:InvoicePeriod/cbc:EndDate');
+        $periodStart = self::getXPathValue($xpath, '//ubl:*/cac:InvoicePeriod/cbc:StartDate');
+        $periodEnd = self::getXPathValue($xpath, '//ubl:*/cac:InvoicePeriod/cbc:EndDate');
         if ($periodStart !== null || $periodEnd !== null) {
             try {
                 $invoice->setInvoicePeriod($periodStart, $periodEnd);
@@ -339,6 +357,7 @@ class XmlImporter
             'IssueDate',
             'DueDate',
             'InvoiceTypeCode',
+            'CreditNoteTypeCode',
             'Note',
             'DocumentCurrencyCode',
             'AccountingCost',
@@ -360,8 +379,9 @@ class XmlImporter
             'TaxTotal',
             'LegalMonetaryTotal',
             'InvoiceLine',
+            'CreditNoteLine',
         ];
-        $rootNode = self::queryNodes($xpath, '/ubl:Invoice')->item(0);
+        $rootNode = self::queryNodes($xpath, '/ubl:*')->item(0);
         if ($rootNode !== null) {
             foreach ($rootNode->childNodes as $child) {
                 if ($child->nodeType !== XML_ELEMENT_NODE) {
@@ -647,7 +667,7 @@ class XmlImporter
 
         // Chaque PaymentMeans est traité comme une unité : ses champs ne doivent
         // jamais être assemblés avec ceux d'un autre bloc.
-        $paymentMeansNodes = self::queryNodes($xpath, '/ubl:Invoice/cac:PaymentMeans');
+        $paymentMeansNodes = self::queryNodes($xpath, '/ubl:*/cac:PaymentMeans');
         foreach ($paymentMeansNodes as $paymentMeansNode) {
             $paymentMeansCode = self::getXPathValue($xpath, 'cbc:PaymentMeansCode', null, $paymentMeansNode);
             $paymentRef = self::getXPathValue($xpath, 'cbc:PaymentID', null, $paymentMeansNode);
@@ -726,7 +746,7 @@ class XmlImporter
         array &$anomalies
     ): void {
         // Sélection des AllowanceCharge enfants directs de Invoice (pas ceux des lignes)
-        $nodes = self::queryNodes($xpath, '/ubl:Invoice/cac:AllowanceCharge');
+        $nodes = self::queryNodes($xpath, '/ubl:*/cac:AllowanceCharge');
 
         foreach ($nodes as $node) {
             $chargeIndicatorStr = self::getXPathValue($xpath, 'cbc:ChargeIndicator', 'false', $node);
@@ -809,7 +829,7 @@ class XmlImporter
             }
         }
 
-        $lines = self::queryNodes($xpath, '//cac:InvoiceLine');
+        $lines = self::queryNodes($xpath, '//cac:InvoiceLine | //cac:CreditNoteLine');
 
         foreach ($lines as $lineNode) {
             $lineId = self::getXPathValue($xpath, 'cbc:ID', null, $lineNode);
@@ -819,7 +839,7 @@ class XmlImporter
                 continue;
             }
 
-            $quantityNode = self::queryNodes($xpath, 'cbc:InvoicedQuantity', $lineNode)->item(0);
+            $quantityNode = (self::queryNodes($xpath, 'cbc:InvoicedQuantity | cbc:CreditedQuantity', $lineNode))->item(0);
             $quantity = $quantityNode ? (float) ($quantityNode->nodeValue ?? '0') : 0;
             $unitCode = ($quantityNode instanceof \DOMElement) ? ($quantityNode->getAttribute('unitCode') ?: 'C62') : 'C62';
 
@@ -1074,6 +1094,7 @@ class XmlImporter
                 'ID',
                 'Note',
                 'InvoicedQuantity',
+                'CreditedQuantity',
                 'LineExtensionAmount',
                 'AccountingCost',
                 'InvoicePeriod',
@@ -1122,7 +1143,7 @@ class XmlImporter
         $taxInclusive = (float) self::getXPathValue($xpath, '//cac:LegalMonetaryTotal/cbc:TaxInclusiveAmount', '0');
         $prepaid = (float) self::getXPathValue($xpath, '//cac:LegalMonetaryTotal/cbc:PrepaidAmount', '0');
         $payable = (float) self::getXPathValue($xpath, '//cac:LegalMonetaryTotal/cbc:PayableAmount', '0');
-        $taxAmount = (float) self::getXPathValue($xpath, '/ubl:Invoice/cac:TaxTotal/cbc:TaxAmount', '0');
+        $taxAmount = (float) self::getXPathValue($xpath, '/ubl:*/cac:TaxTotal/cbc:TaxAmount', '0');
         $allowanceTotal = (float) self::getXPathValue(
             $xpath,
             '//cac:LegalMonetaryTotal/cbc:AllowanceTotalAmount',
@@ -1166,7 +1187,7 @@ class XmlImporter
     ): void {
         $breakdown = [];
         $seenKeys = [];
-        $taxSubtotals = self::queryNodes($xpath, '/ubl:Invoice/cac:TaxTotal/cac:TaxSubtotal');
+        $taxSubtotals = self::queryNodes($xpath, '/ubl:*/cac:TaxTotal/cac:TaxSubtotal');
 
         foreach ($taxSubtotals as $taxSubtotal) {
             $category = self::getXPathValue($xpath, 'cac:TaxCategory/cbc:ID', null, $taxSubtotal);
@@ -1250,7 +1271,7 @@ class XmlImporter
         \DOMXPath $xpath
     ): void {
         $breakdowns = $invoice->getVatBreakdown();
-        $taxSubtotals = self::queryNodes($xpath, '/ubl:Invoice/cac:TaxTotal/cac:TaxSubtotal');
+        $taxSubtotals = self::queryNodes($xpath, '/ubl:*/cac:TaxTotal/cac:TaxSubtotal');
 
         foreach ($taxSubtotals as $taxSubtotal) {
             $category = self::getXPathValue($xpath, 'cac:TaxCategory/cbc:ID', null, $taxSubtotal);
