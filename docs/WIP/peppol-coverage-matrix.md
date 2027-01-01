@@ -84,7 +84,7 @@ Les mentions « testé » ne sont indiquées que lorsqu'un test ciblé a été r
 | BG-19 | PaymentMandate | Pas de modèle dédié | Non lu | Non émis | **Absent** |
 | BT-20 | PaymentTerms/Note | InvoiceBase.paymentTerms | Peut être ignoré si aucun IBAN n'est trouvé dans PaymentMeans | Émis indépendamment | **Partiel** — voir l'anomalie d'import signalée en section 1 |
 | BG-24 | cac:AdditionalDocumentReference | attachedDocuments[] / AttachedDocument | Plusieurs occurrences parcourues, mais uniquement si EmbeddedDocumentBinaryObject existe | Documents embarqués émis | **Partiel** — références externes, identifiant source et certaines métadonnées non conservés |
-| BT-125 / BT-125-1 | EmbeddedDocumentBinaryObject | AttachedDocument.content / filename / mimeType | Binaire, nom et type MIME lus | Binaire Base64, nom et type MIME émis | **Présent** pour les pièces jointes embarquées |
+| BG-24 / pièce jointe | cac:Attachment/cbc:EmbeddedDocumentBinaryObject | AttachedDocument.content / filename / mimeType | Binaire, nom et type MIME lus | Binaire Base64, nom et type MIME émis | **Présent** pour les pièces jointes embarquées |
 | — | ExternalReference/URI | Pas de propriété dédiée | Ignoré si aucune pièce binaire n'est présente | Non émis | **Absent** |
 
 ## 4. Remises, TVA et totaux
