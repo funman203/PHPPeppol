@@ -1305,13 +1305,13 @@ abstract class InvoiceBase implements \JsonSerializable
             $errors[] = "BR-CO-13: Les totaux de la facture n'ont pas été calculés";
         }
 
-        // Validation des informations de paiement
-        if ($this->paymentInfo !== null) {
-            $paymentErrors = $this->paymentInfo->validate();
+        // Validation de chaque bloc d'informations de paiement.
+        foreach ($this->paymentInfos as $index => $paymentInfo) {
+            $paymentErrors = $paymentInfo->validate();
             if (!empty($paymentErrors)) {
                 $errors = array_merge(
                     $errors,
-                    array_map(fn($e) => "Paiement: $e", $paymentErrors)
+                    array_map(fn($e) => "Paiement " . ($index + 1) . ": $e", $paymentErrors)
                 );
             }
         }
@@ -1410,7 +1410,8 @@ abstract class InvoiceBase implements \JsonSerializable
                 'payableAmount' => $this->payableAmount,
             ],
             'vatBreakdown' => array_map(fn($vat) => $vat->toArray(), array_values($this->vatBreakdown)),
-            'payment' => $this->paymentInfo?->toArray(),
+            'payment' => $this->getPaymentInfo()?->toArray(),
+            'payments' => array_map(fn($payment) => $payment->toArray(), $this->paymentInfos),
             'paymentTerms' => $this->paymentTerms,
             // Métadonnées uniquement — pas le contenu binaire
             'attachedDocuments' => array_map(fn($doc) => [
