@@ -511,16 +511,16 @@ class XmlExporter
             'urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2',
             'cac:PostalAddress'
         );
-        if ($address->getStreetName() !== '') {
+        if ($address->getStreetName() !== null && $address->getStreetName() !== '') {
             $this->addElement($xml, $postalAddress, 'cbc:StreetName', $address->getStreetName());
         }
         if ($address->getAdditionalStreetName()) {
             $this->addElement($xml, $postalAddress, 'cbc:AdditionalStreetName', $address->getAdditionalStreetName());
         }
-        if ($address->getCityName() !== '') {
+        if ($address->getCityName() !== null && $address->getCityName() !== '') {
             $this->addElement($xml, $postalAddress, 'cbc:CityName', $address->getCityName());
         }
-        if ($address->getPostalZone() !== '') {
+        if ($address->getPostalZone() !== null && $address->getPostalZone() !== '') {
             $this->addElement($xml, $postalAddress, 'cbc:PostalZone', $address->getPostalZone());
         }
 
