@@ -643,16 +643,14 @@ class InvoiceHtmlRenderer
 
         $html .= '<div class="pep-party-name">' . $this->e($party->getName()) . '</div>';
 
-        if ($party->getAddress() !== null) {
-            $a = $party->getAddress();
-            $parts = array_filter([
-                $a->getStreetName(),
-                $a->getAdditionalStreetName(),
-                trim($a->getPostalZone() . ' ' . $a->getCityName()),
-                $a->getCountryCode(),
-            ]);
-            $html .= '<div class="pep-party-addr">' . implode('<br>', array_map([$this, 'e'], $parts)) . '</div>';
-        }
+        $a = $party->getAddress();
+        $parts = array_filter([
+            $a->getStreetName(),
+            $a->getAdditionalStreetName(),
+            trim($a->getPostalZone() . ' ' . $a->getCityName()),
+            $a->getCountryCode(),
+        ]);
+        $html .= '<div class="pep-party-addr">' . implode('<br>', array_map([$this, 'e'], $parts)) . '</div>';
 
         foreach (array_filter([
             $this->label('vat_label') => $party->getVatId(),
