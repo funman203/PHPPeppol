@@ -287,25 +287,35 @@ class XmlImporter
             $invoice->setInvoiceNote($note);
         }
 
-        // BG-3 — Référence facture précédente (BT-25 + BT-26)
-        $precedingNumber = self::getXPathValue(
+        // BG-3 — Référence facture précédente (BT-25 + BT-26).
+        // Lire l'ID et la date dans le même InvoiceDocumentReference :
+        // des XPath globaux pourraient associer l'ID du premier groupe à la
+        // date d'un groupe suivant.
+        $billingReferenceNode = self::queryNodes(
             $xpath,
-            '//cac:BillingReference/cac:InvoiceDocumentReference/cbc:ID'
-        );
-        if ($precedingNumber) {
-            $precedingDate = self::getXPathValue(
-                $xpath,
-                '//cac:BillingReference/cac:InvoiceDocumentReference/cbc:IssueDate'
-            );
-            try {
-                $invoice->setPrecedingInvoiceReference($precedingNumber, $precedingDate ?: null);
-            } catch (\Exception $e) {
-                if ($strict) {
-                    throw $e;
+            '/ubl:Invoice/cac:BillingReference/cac:InvoiceDocumentReference'
+        )->item(0);
+
+        if ($billingReferenceNode !== null) {
+            $precedingNumber = self::getXPathValue($xpath, 'cbc:ID', null, $billingReferenceNode);
+            $precedingDate = self::getXPathValue($xpath, 'cbc:IssueDate', null, $billingReferenceNode);
+
+            if ($precedingNumber !== null && $precedingNumber !== '') {
+                try {
+                    $invoice->setPrecedingInvoiceReference($precedingNumber, $precedingDate ?: null);
+                } catch (\\Exception $e) {
+                    if ($strict) {
+                        throw $e;
+                    }
+                    $anomalies[] = sprintf('BG-3 : référence facture précédente invalide ignorée — %s', $e->getMessage());
                 }
-                $anomalies[] = sprintf('BG-3 : référence facture précédente invalide ignorée — %s', $e->getMessage());
+            } elseif (!$strict) {
+                $anomalies[] = 'BG-3 : référence facture précédente sans numéro ignorée';
+            } else {
+                throw new \\InvalidArgumentException('BG-3 : le numéro de la facture précédente est absent');
             }
         }
+
         // BG-14 — Période de facturation en-tête (BT-73 + BT-74)
         $periodStart = self::getXPathValue($xpath, '//ubl:Invoice/cac:InvoicePeriod/cbc:StartDate');
         $periodEnd = self::getXPathValue($xpath, '//ubl:Invoice/cac:InvoicePeriod/cbc:EndDate');
