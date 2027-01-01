@@ -172,7 +172,8 @@ final class InvoiceConstants
         'VATEX-FR-CGI295' => 'Exonération - article 295 du CGI français',
         'VATEX-FR-CNWVAT' => 'Avoirs nationaux français sans TVA - abandon de TVA par le fournisseur sur remise',
         'VATEX-FR-FRANCHISE' => 'Franchise en base de TVA française',
-    ];    
+    ];
+
     /**
      * Schémas d'identification électronique selon ISO 6523 ICD
      * @var array<int|string, string>
