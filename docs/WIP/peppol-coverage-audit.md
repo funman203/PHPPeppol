@@ -1750,3 +1750,68 @@ Les comportements ne sont pas uniformes :
 - les éléments de cardinalité non représentés (BillingReference, PaymentMeans, identifiants multiples, CommodityClassification supplémentaires) sont susceptibles d'être ignorés au-delà de la première occurrence, sans anomalie dédiée.
 
 Cela confirme qu'une prochaine évolution de l'import ne doit pas seulement ajouter des propriétés : elle doit décider, cas par cas, quelles données inconnues/incohérentes doivent être conservées, signalées dans `ImportWarningException` ou rejetées en mode strict. Aucune modification fonctionnelle n'est proposée ici.
+
+
+### 14.5 Analyse détaillée de BG-3 BillingReference et BG-16 PaymentMeans
+
+#### BG-3 — Références de factures précédentes
+
+**Modèle**
+
+- `InvoiceBase` ne stocke que deux propriétés scalaires : `precedingInvoiceNumber` et `precedingInvoiceDate`.
+- L'API publique `setPrecedingInvoiceReference()` ne peut donc représenter qu'une seule référence.
+- `XmlExporter::addPrecedingInvoiceReference()` émet au maximum un `cac:BillingReference/cac:InvoiceDocumentReference`.
+
+**Import**
+
+- `XmlImporter::loadBasicData()` utilise `getXPathValue()` sur l'ensemble du document pour obtenir le premier `InvoiceDocumentReference/ID`, puis exécute une deuxième recherche globale pour le premier `InvoiceDocumentReference/IssueDate`.
+- Ces deux recherches ne sont pas relatives au même nœud `BillingReference`. Si la première référence contient un ID mais pas de date, et qu'une deuxième référence possède une date, cette date peut être associée au premier ID.
+- Les occurrences suivantes ne sont pas parcourues comme des groupes complets et aucune anomalie n'est ajoutée pour signaler leur omission.
+- Le comportement de cardinalité est identique en strict et en lenient. En revanche, si le couple retenu est invalide, le strict lève l'exception et le lenient ajoute une anomalie ; il ne tente pas de récupérer une référence suivante.
+
+**Tests repérés**
+
+Les tests d'intégration actuels couvrent le round-trip général, mais aucun test ciblé n'a été repéré pour plusieurs `BillingReference`, pour une référence sans date suivie d'une référence avec date, ni pour la conservation de l'ordre des références.
+
+**Conséquence**
+
+Il ne s'agit pas seulement d'une limite à une occurrence : l'import peut construire un couple numéro/date qui n'existait pas comme tel dans le XML source. Il faut donc considérer le risque d'association erronée comme distinct de la simple perte des références supplémentaires.
+
+#### BG-16 — Moyens de paiement
+
+**Modèle**
+
+- `InvoiceBase` contient un unique `?PaymentInfo`.
+- `PaymentInfo` représente un code de moyen, un IBAN facultatif, un BIC facultatif et une référence de paiement facultative.
+- Le constructeur accepte un `IBAN=null`. La validation considère l'IBAN comme recommandé pour les codes de virement courants, pas comme une obligation structurelle universelle.
+- Les détails propres aux cartes et aux mandats ne sont pas représentés par ce modèle.
+
+**Import**
+
+- BT-20 est correctement chargé indépendamment du traitement de BG-16 depuis la correction PR #7.
+- Pour BG-16, `loadPaymentInfo()` extrait séparément, au moyen de recherches XPath globales, le premier IBAN trouvé, le premier `PaymentMeansCode`, le premier `PaymentID` et le premier BIC.
+- Les requêtes ne sont pas relatives à une occurrence précise de `cac:PaymentMeans`. En présence de plusieurs blocs, les valeurs facultatives manquantes dans le premier bloc peuvent donc être récupérées dans un bloc ultérieur et mélangées avec les champs du premier.
+- Si aucun IBAN n'est trouvé, la méthode quitte immédiatement : aucun `PaymentInfo` n'est créé, même si un `PaymentMeansCode` est présent. Aucun avertissement ou anomalie n'est ajouté pour cette absence.
+- Si plusieurs blocs contiennent des IBAN, seul le premier IBAN est retenu ; les autres moyens de paiement ne sont pas conservés.
+- Ces limites de cardinalité et de regroupement sont identiques en strict et en lenient. Le lenient ajoute une anomalie pour un BIC invalide lorsqu'il peut conserver le reste, mais ne signale pas les occurrences ignorées ni le cas où aucun IBAN n'est présent.
+
+**Export**
+
+- `addPaymentMeans()` n'émet rien si `PaymentInfo` est absent ou si son IBAN est nul/vide.
+- Bien que le modèle accepte un `PaymentInfo` sans IBAN, l'export supprime donc ce moyen de paiement.
+- Un seul bloc est émis ; il n'existe pas de collection de moyens de paiement.
+
+**Tests repérés**
+
+Les tests couvrent un virement avec IBAN/BIC et BT-20 sans PaymentMeans. Aucun test ciblé n'a été repéré pour un moyen sans IBAN, plusieurs moyens, des champs répartis entre plusieurs blocs, ou un moyen de paiement non bancaire.
+
+#### Conclusion et pistes, sans décision d'implémentation
+
+Les deux groupes méritent une évolution du modèle si des factures entrantes réelles utilisent plusieurs occurrences :
+
+1. Pour BG-3, une collection de références serait nécessaire pour préserver le nombre et l'ordre des groupes. L'import devrait lire chaque groupe comme une unité, afin de garder l'ID et la date associés. Une API scalaire existante pourrait être conservée pour compatibilité, mais il faudrait définir sa sémantique face à une collection.
+2. Pour BG-16, une collection de moyens de paiement serait nécessaire pour une prise en charge complète des occurrences. Chaque `PaymentMeans` devrait être lu à partir de son propre nœud, sans requêtes globales indépendantes. Les données de compte devraient rester facultatives selon le type de moyen.
+3. Dans les deux cas, le mode lenient devrait au minimum signaler les éléments non représentables plutôt que de les ignorer silencieusement. La politique stricte devra être décidée à partir des contraintes Peppol effectivement applicables, et non de la seule structure UBL générique.
+4. Avant de modifier l'API, rechercher des exemples réels de factures entrantes comportant plusieurs références ou plusieurs moyens de paiement. La prise en charge des cartes et mandats peut rester hors périmètre si aucun besoin métier ne la justifie.
+
+Aucun changement fonctionnel n'est introduit par cette analyse.
