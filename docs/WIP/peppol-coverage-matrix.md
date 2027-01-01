@@ -128,9 +128,9 @@ Les mentions « testé » ne sont indiquées que lorsqu'un test ciblé a été r
 | BG-31 | Item/Name et Description | InvoiceLine.name / description | Lus | Émis | **Présent** |
 | BT-155 / BT-156 | BuyersItemIdentification / SellersItemIdentification | InvoiceLine.buyerItemId / sellerItemId | Lus | Émis | **Présent** |
 | BT-157 | StandardItemIdentification/ID + @schemeID | InvoiceLine.standardItemId / standardItemSchemeId | Premier ID lu | Un ID émis | **Partiel** — cardinalité et scheme à vérifier |
-| BT-158 | CommodityClassification[] | Un itemClassificationCode / itemClassificationListId | Première occurrence lue | Une occurrence émise | **Partiel** — répétition et listVersionID non conservés |
+| BT-158 | CommodityClassification[] | Un `itemClassificationCode` / `itemClassificationListId` | Première occurrence lue ; seul `listID` conservé (défaut `STI`) | Une occurrence émise ; seul `listID` écrit | **Partiel** — cardinalité et autres attributs de code, dont `listVersionID`, non conservés |
 | BT-159 | OriginCountry/IdentificationCode | InvoiceLine.originCountryCode | Lu | Émis | **Présent** — validation de la liste des pays à examiner |
-| — | AdditionalItemProperty[] | Pas de propriété dédiée | Non lu | Non émis | **Absent** |
+| — | AdditionalItemProperty[] | Pas de propriété dédiée (nom, valeur, unité et attributs de propriété) | Non lu | Non émis | **Absent** — les propriétés complémentaires d'article sont perdues à l'import |
 | BT-146 | Price/PriceAmount | InvoiceLine.unitPrice | Lu | Émis sans limitation artificielle à deux décimales | **Présent** pour un prix simple — formatage décimal corrigé dans la PR #7 ; la représentation interne reste un float |
 | — | Price/BaseQuantity | Pas de propriété dédiée conservant la valeur source | Lu puis intégré au calcul du prix unitaire | Non émis | **Partiel** — la valeur BaseQuantity d'origine est perdue |
 | — | Price/AllowanceCharge | Pas de propriété dédiée | Non lu | Non émis | **Absent** — remise sur prix unitaire |
@@ -155,7 +155,11 @@ Cette liste sert à attirer l'attention sur des cas qui peuvent être rencontré
 | BT-120 texte d'exonération | Le texte source est conservé séparément de BT-121 et réémis tel quel lorsqu'il existe (PR #8) | Pas de perte du libellé source ; BT-120 seul est représentable |
 | Price/BaseQuantity | La quantité de base est absorbée dans le prix unitaire | Valeurs et structure source non restituées à l'identique |
 | Price/AllowanceCharge | La remise propre au prix unitaire n'est pas prise en charge | Montant net du prix potentiellement différent ou structure non préservée |
-| Plusieurs CommodityClassification | Première occurrence uniquement | Classifications secondaires perdues |
+
+
+| AdditionalItemProperty présent | Aucun modèle ni traitement d'import/export correspondant | Nom, valeur, unité et métadonnées de propriété perdus ; aucune anomalie spécifique relevée |
+
+| Plusieurs CommodityClassification | Première occurrence uniquement ; seul `listID` est conservé | Classifications secondaires et métadonnées complémentaires du code perdues |
 | TaxCurrencyCode / deuxième TaxTotal | BT-6 et BT-111 ne sont pas représentés | Cas de devise comptable secondaire non préservé |
 | BT-107 / BT-108 déclarés | Les deux montants sont chargés et comparés séparément en mode lenient (PR #9) | Incohérences identifiées indépendamment, sans les confondre avec BT-109 |
 | Valeurs avec précision décimale inhabituelle | Les champs de type Amount restent arrondis/émis à deux décimales ; les quantités, prix unitaires et taux sont exportés sans limitation artificielle à deux décimales. Les valeurs internes restent des float et certains constructeurs de montants, dont VatBreakdown, arrondissent à deux décimales. | Risque de perte de précision à l'import ou lors de calculs internes ; le formatage des champs non-Amount a été corrigé dans la PR #7 |
