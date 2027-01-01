@@ -188,3 +188,56 @@ Le document [peppol-coverage-audit.md](peppol-coverage-audit.md) conserve les in
 - l'analyse du mécanisme XSD / Schematron historique et de l'état réel du dépôt.
 
 Ces éléments constituent un réservoir d'observations pour les étapes suivantes. Ils ne sont pas tous à implémenter ; les décisions seront prises en fonction des besoins belges et des factures réellement rencontrées.
+
+
+## 9. Synthèse de l'audit et priorités de fiabilisation
+
+Cette synthèse classe les constats selon leur impact potentiel sur une facture entrante. Elle ne transforme pas les limites recensées en demandes automatiques de développement : les évolutions de modèle restent à confirmer à partir de documents réels et des besoins des applications clientes.
+
+### Priorité 1 — Éviter les factures incomplètes ou les associations erronées
+
+Ces cas méritent une attention avant l'ajout de nouvelles propriétés UBL, car ils peuvent altérer des données métier sans que l'appelant en soit clairement averti.
+
+| Sujet | Risque constaté | Orientation recommandée |
+|---|---|---|
+| Construction du vendeur | Un vendeur sans TVA, ou sans l'un des champs actuellement exigés, peut être entièrement omis alors que le XML contient d'autres informations exploitables. | Découpler la construction de Party de la présence de la TVA. Conserver les données disponibles ; signaler les champs absents/incohérents selon le contrat strict/lenient. |
+| Construction de l'acheteur | Une adresse postale incomplète peut entraîner l'omission de tout l'acheteur. | Construire la partie avec les informations disponibles et traiter séparément l'adresse incomplète. Ne pas perdre EndpointID, nom ou autres identifiants. |
+| BillingReference | Les premières valeurs ID et IssueDate sont recherchées séparément : une date appartenant à une référence ultérieure peut être associée au premier numéro. | Corriger d'abord l'import pour lire chaque groupe comme une unité. Ajouter des tests de plusieurs références et de date absente. La collection complète peut suivre si le besoin est confirmé. |
+| PaymentMeans | Les champs sont recherchés indépendamment dans le document et peuvent être mélangés entre plusieurs blocs ; un moyen sans IBAN disparaît. | Lire chaque bloc indépendamment et ne pas exiger un IBAN pour représenter tout moyen de paiement. Signaler les occurrences non représentées. Une collection complète dépendra des usages réels. |
+| currencyID des montants | L'attribut n'est pas contrôlé ; une devise incohérente peut être interprétée comme la devise du document et réémise ainsi. | Ajouter un contrôle explicite de cohérence avec BT-5 et signaler les anomalies. Ne pas prétendre gérer BT-6 / BT-111 par ce contrôle. |
+| Pièces jointes | Une pièce jointe avec MIME absent/non pris en charge, filename absent ou Base64 invalide peut être ignorée sans anomalie dédiée. | Rendre la perte visible en mode lenient et définir le comportement strict. Ne pas abandonner silencieusement une pièce jointe invalide. |
+
+**Ordre de traitement suggéré :** commencer par les retours anticipés vendeur/acheteur et les associations BillingReference/PaymentMeans, car ils peuvent produire une facture structurellement trompeuse. Ajouter ensuite les contrôles d'attributs monétaires et les avertissements de pièces jointes. Chaque correction doit avoir des tests strict et lenient et vérifier que les montants déclarés dans le XML restent la source de vérité en import lenient.
+
+### Priorité 2 — Préserver les identifiants et les groupes répétables utiles
+
+| Sujet | Limite | Décision proposée |
+|---|---|---|
+| PartyIdentification / PartyLegalEntity / PartyTaxScheme | Identifiants de fonctions différentes confondus dans companyId ; schemes et occurrences multiples perdus ; export parfois sémantiquement différent de la source. | Sujet important pour l'interopérabilité, notamment avec des factures étrangères. Examiner des exemples belges, français et luxembourgeois avant de définir une API distincte pour identifiants de partie, numéro légal et identifiants fiscaux. Éviter une collection générique trop abstraite sans cas concret. |
+| Plusieurs BillingReference | Une seule référence représentable et exportable. | Après correction de l'association ID/date, ajouter une collection compatible avec l'API scalaire si des factures entrantes en comportent réellement plusieurs. |
+| Plusieurs PaymentMeans | Un seul PaymentInfo représentable ; cartes et mandats non modélisés. | Après correction de l'import par bloc, étendre à une collection si plusieurs moyens sont utilisés dans les factures reçues. Cartes et mandats peuvent rester hors périmètre sans besoin démontré. |
+| CommodityClassification | Une seule classification, sans métadonnées complètes de la liste. | Faible priorité en l'absence de factures métier qui utilisent plusieurs classifications ou listVersionID. |
+
+### Priorité 3 — Limites acceptables tant qu'aucun besoin concret n'apparaît
+
+- **AdditionalItemProperty** : caractéristiques complémentaires propres à un article ; leur sémantique dépend du domaine métier. Ne pas ajouter un modèle générique sans exemple utile.
+- **Price/BaseQuantity** : la quantité de base est absorbée dans le prix unitaire. À revoir si des factures utilisent réellement une base autre que 1 et nécessitent un round-trip fidèle.
+- **Price/AllowanceCharge** : remise propre au prix unitaire non prise en charge. À traiter sur exemple réel, en vérifiant l'effet sur le prix net et les calculs.
+- **BT-114 PayableRoundingAmount** : absent du modèle. À ajouter si des factures entrantes l'utilisent ; ne pas confondre avec l'arrondi général des montants.
+- **Contact, adresse étendue, PayeeParty, TaxRepresentativeParty, cartes et mandats** : couverture partielle ou absente, à prioriser selon les documents réellement échangés.
+- **BT-6 / BT-111 (devise comptable TVA)** : limitation assumée pour les factures émises par les applications actuelles. Conserver le constat comme risque d'import, mais ne pas engager une prise en charge sans facture entrante concernée.
+
+### Précision et source de vérité des montants
+
+La PR #7 a corrigé le formatage des valeurs décimales non-Amount et documenté les limites du modèle en float. Cela ne garantit pas une représentation décimale exacte arbitraire : certains montants, notamment les ventilations TVA, sont encore arrondis à deux décimales dans le modèle. Toute évolution doit préserver deux règles : les Amount sont exprimés à deux décimales selon le profil ; les prix, quantités et taux ne doivent pas être artificiellement limités à deux décimales. À l'import lenient, les montants déclarés dans le XML doivent rester récupérables même lorsqu'ils diffèrent des montants recalculés.
+
+### Méthode de décision pour les prochaines évolutions
+
+1. Demander ou retrouver un XML réel illustrant le cas, idéalement anonymisé.
+2. Déterminer si la donnée est obligatoire, utile ou simplement facultative dans le profil réellement utilisé.
+3. Vérifier si le problème est une perte silencieuse, une mauvaise association, une validation trop stricte ou une absence de représentation.
+4. Définir séparément le comportement strict et lenient ; le lenient doit préserver la facture et rendre les pertes/anomalies visibles.
+5. Ajouter des tests ciblés d'import, d'export et de round-trip, sans modifier la source de vérité des montants importés.
+6. Ne faire évoluer l'API publique qu'après avoir défini la représentation nécessaire et les contraintes de compatibilité.
+
+Cette synthèse clôt la première passe de l'audit de couverture. Elle ne constitue pas une autorisation de développer tous les points listés.
