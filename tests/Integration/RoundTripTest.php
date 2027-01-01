@@ -38,6 +38,46 @@ class RoundTripTest extends TestCase
     // Références document
     // =========================================================================
 
+    public function testRoundTripReferenceDocumentExterne(): void
+    {
+        $original = $this->buildInvoiceBase();
+        $original->attachExternalDocumentReference(
+            new \\Peppol\\Models\\ExternalDocumentReference(
+                'JUSTIFICATIF-42',
+                'https://documents.example.be/factures/justificatif-42.pdf',
+                'Justificatif de livraison',
+                '130'
+            )
+        );
+
+        $xml = (new XmlExporter($original))->toUbl21();
+        $this->assertStringContainsString('cac:ExternalReference', $xml);
+        $this->assertStringContainsString(
+            'https://documents.example.be/factures/justificatif-42.pdf',
+            $xml
+        );
+        $this->assertStringNotContainsString('EmbeddedDocumentBinaryObject', $xml);
+
+        $imported = \\PeppolInvoice::fromXml($xml);
+        $documents = $imported->getAttachedDocuments();
+        $this->assertCount(1, $documents);
+        $this->assertInstanceOf(\\Peppol\\Models\\ExternalDocumentReference::class, $documents[0]);
+        $this->assertSame('JUSTIFICATIF-42', $documents[0]->getId());
+        $this->assertSame(
+            'https://documents.example.be/factures/justificatif-42.pdf',
+            $documents[0]->getUri()
+        );
+        $this->assertSame('Justificatif de livraison', $documents[0]->getDescription());
+        $this->assertSame('130', $documents[0]->getDocumentType());
+
+        $html = (new \\Peppol\\Formats\\InvoiceHtmlRenderer())->render($imported);
+        $this->assertStringContainsString('target="_blank" rel="noopener noreferrer"', $html);
+        $this->assertStringContainsString(
+            'https://documents.example.be/factures/justificatif-42.pdf',
+            $html
+        );
+    }
+
     public function testRoundTripReferences(): void
     {
         $original = $this->buildInvoiceBase();
