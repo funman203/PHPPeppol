@@ -56,9 +56,10 @@ Les mentions « testé » ne sont indiquées que lorsqu'un test ciblé a été r
 |---|---|---|---|---|---|
 | BT-27 / BT-44 | PartyLegalEntity/RegistrationName | Party.name | Nom légal lu | Nom émis | **Partiel** — distinction avec le nom commercial non conservée |
 | BT-28 / BT-45 | PartyName/Name | Pas de propriété distincte | Non lu comme champ séparé | Alimenté avec Party.name | **Partiel** — trading name confondu avec RegistrationName |
-| BT-29 / BT-46 | PartyIdentification/ID | Pas de collection dédiée ; companyId est scalaire | Non lu comme collection | Seller : au plus une valeur dérivée de companyId ; Buyer : non émis | **Partiel** — répétitions et schemeID non préservés |
-| BT-30 / BT-47 | PartyLegalEntity/CompanyID | Party.companyId | Lu | Émis si présent | **Partiel** — schemeID non préservé |
-| BT-31 / BT-32 / BT-48 | PartyTaxScheme/CompanyID | Party.vatId, un seul identifiant | Un identifiant lu | Un seul PartyTaxScheme émis | **Partiel** — Seller peut avoir plusieurs occurrences ; schemes et distinction des identifiants non conservés |
+| BT-29 / BT-46 | PartyIdentification/ID | Pas de collection dédiée ; `companyId` est scalaire et utilisé comme substitut partiel | **Non lu** : l'import ne consulte pas `cac:PartyIdentification` | Seller : au plus un `PartyIdentification` fabriqué depuis `companyId` ; Buyer : aucun `PartyIdentification` dédié | **Partiel** — les IDs source de ce groupe sont perdus ; répétitions et `schemeID` non préservés |
+| BT-30 / BT-47 | PartyLegalEntity/CompanyID | `Party.companyId` | Premier `PartyLegalEntity/CompanyID` lu sans attribut `schemeID` | Émis si présent, sans `schemeID` | **Partiel** — un seul identifiant ; scheme source perdu ; seller exporte aussi la même valeur dans PartyIdentification |
+| BT-31 / BT-32 / BT-48 | PartyTaxScheme/CompanyID + TaxScheme/ID | `Party.vatId`, un seul identifiant ; pas de modèle du régime fiscal | Premier `CompanyID` lu sans vérifier/conserver `TaxScheme/ID` ; seller import exige également une TVA pour construire la partie | Seller émet un `PartyTaxScheme` même si VAT nul (CompanyID vide) ; Buyer l'émet seulement si VAT présente ; `TaxScheme/ID` fixé à `VAT` | **Partiel** — occurrences multiples, schemes et identifiants fiscaux autres que TVA perdus ; asymétrie seller/buyer |
+| BT-33 | PartyLegalEntity/CompanyLegalForm | `Party.companyLegalForm` | Lu | Émis si présent | **Présent** pour le texte de forme juridique |
 | BT-34 / BT-49 | EndpointID | Party.electronicAddress / ElectronicAddress | Lu ; schemeID absent remplacé par 9925 dans le chemin examiné | Émis avec schemeID si l'objet est présent | **Présent avec réserve** — le défaut 9925 peut masquer un attribut source manquant |
 | BT-35 / BT-50 | PostalAddress/StreetName | Address.streetName | Lu, mais la construction de l'adresse exige également ville, code postal et pays | Émis | **Présent** dans le format courant ; import plus strict que le tree sur les composants |
 | BT-36 / BT-51 | PostalAddress/AdditionalStreetName | Address.additionalStreetName | Non lu dans le chemin examiné | Émis si présent | **Partiel** |
@@ -135,6 +136,13 @@ Les mentions « testé » ne sont indiquées que lorsqu'un test ciblé a été r
 | — | Price/AllowanceCharge | Pas de propriété dédiée | Non lu | Non émis | **Absent** — remise sur prix unitaire |
 
 ## 6. Points d'attention issus de l'import de documents tiers
+
+| Cas rencontré ou possible | Comportement observé | Conséquence pratique |
+|---|---|---|
+| PartyIdentification / PartyTaxScheme multiples ou avec scheme | L'import lit un CompanyID du premier PartyTaxScheme et un CompanyID de PartyLegalEntity ; il ne lit aucun PartyIdentification ni les schemes de ces identifiants. | Identifiants complémentaires et attributs de schéma perdus sans anomalie ; ne pas confondre BT-29/46, BT-30/47 et BT-31/48. |
+| Vendeur sans numéro de TVA | `loadSeller()` quitte avant de construire Party si le nom ou la TVA manque. | Toute la partie vendeur peut être omise, même si d'autres identifiants et une adresse sont présents ; le cas n'est pas signalé comme anomalie dédiée. |
+| Acheteur avec adresse postale incomplète | `loadBuyer()` quitte si l'un des composants adresse, ville, code postal ou pays manque. | L'acheteur peut être omis entièrement au lieu de conserver ses autres données ; comportement identique strict/lenient. |
+
 
 Cette liste sert à attirer l'attention sur des cas qui peuvent être rencontrés dans des XML provenant d'autres logiciels. Elle ne signifie pas que chaque cas doit être pris en charge immédiatement.
 
