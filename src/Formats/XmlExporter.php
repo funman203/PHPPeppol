@@ -295,24 +295,39 @@ class XmlExporter
                 'cac:AdditionalDocumentReference'
             );
 
-            $this->addElement($xml, $additionalDoc, 'cbc:ID', 'Attachment');
+            $identifier = $doc instanceof ExternalDocumentReference ? $doc->getId() : 'Attachment';
+            $this->addElement($xml, $additionalDoc, 'cbc:ID', $identifier);
 
             if ($doc->getDescription()) {
                 $this->addElement($xml, $additionalDoc, 'cbc:DocumentDescription', $doc->getDescription());
+            }
+            if ($doc->getDocumentType()) {
+                $this->addElement($xml, $additionalDoc, 'cbc:DocumentTypeCode', $doc->getDocumentType());
             }
 
             $attachment = $xml->createElementNS(
                 'urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2',
                 'cac:Attachment'
             );
-            $embeddedDoc = $xml->createElementNS(
-                'urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2',
-                'cbc:EmbeddedDocumentBinaryObject',
-                $doc->getContent()
-            );
-            $embeddedDoc->setAttribute('mimeCode', $doc->getMimeType());
-            $embeddedDoc->setAttribute('filename', $doc->getFilename());
-            $attachment->appendChild($embeddedDoc);
+
+            if ($doc instanceof ExternalDocumentReference) {
+                $externalReference = $xml->createElementNS(
+                    'urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2',
+                    'cac:ExternalReference'
+                );
+                $this->addElement($xml, $externalReference, 'cbc:URI', $doc->getUri());
+                $attachment->appendChild($externalReference);
+            } else {
+                $embeddedDoc = $xml->createElementNS(
+                    'urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2',
+                    'cbc:EmbeddedDocumentBinaryObject',
+                    $doc->getContent()
+                );
+                $embeddedDoc->setAttribute('mimeCode', $doc->getMimeType());
+                $embeddedDoc->setAttribute('filename', $doc->getFilename());
+                $attachment->appendChild($embeddedDoc);
+            }
+
             $additionalDoc->appendChild($attachment);
             $invoice->appendChild($additionalDoc);
         }
