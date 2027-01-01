@@ -634,9 +634,16 @@ class InvoiceHtmlRenderer
     {
         $html = '<div class="pep-party pep-party-' . $side . '">';
         $html .= '<div class="pep-party-role">' . $this->e($role) . '</div>';
-        $html .= '<div class="pep-party-name">' . $this->e($party?->getName() ?? '—') . '</div>';
 
-        if ($party?->getAddress()) {
+        if ($party === null) {
+            $html .= '<div class="pep-party-name">—</div>';
+            $html .= '</div>';
+            return $html;
+        }
+
+        $html .= '<div class="pep-party-name">' . $this->e($party->getName()) . '</div>';
+
+        if ($party->getAddress() !== null) {
             $a = $party->getAddress();
             $parts = array_filter([
                 $a->getStreetName(),
@@ -648,18 +655,18 @@ class InvoiceHtmlRenderer
         }
 
         foreach (array_filter([
-            $this->label('vat_label') => $party?->getVatId(),
-            $this->label('company_id') => $party?->getCompanyId(),
-            $party?->getCompanyLegalForm() ? '' : null => $party?->getCompanyLegalForm(),
-            '✉' => $party?->getEmail(),
+            $this->label('vat_label') => $party->getVatId(),
+            $this->label('company_id') => $party->getCompanyId(),
+            $party->getCompanyLegalForm() ? '' : null => $party->getCompanyLegalForm(),
+            '✉' => $party->getEmail(),
         ]) as $tagLabel => $tagValue) {
             $html .= '<span class="pep-tag">'
                 . ($tagLabel ? $this->e($tagLabel) . ' : ' : '')
                 . $this->e($tagValue) . '</span>';
         }
 
-        if ($party?->getElectronicAddress()) {
-            $ea = $party->getElectronicAddress();
+        $ea = $party->getElectronicAddress();
+        if ($ea !== null) {
             $html .= '<span class="pep-tag">'
                 . $this->label('peppol') . ' ' . $this->e($ea->getSchemeId())
                 . ' : ' . $this->e($ea->getIdentifier()) . '</span>';
@@ -668,7 +675,6 @@ class InvoiceHtmlRenderer
         $html .= '</div>';
         return $html;
     }
-
     private function metaRow(string $label, string $value, string $valueAttr = ''): string
     {
         return '<div class="pep-meta-row">'
