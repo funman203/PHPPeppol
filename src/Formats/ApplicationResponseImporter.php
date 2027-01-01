@@ -38,6 +38,10 @@ class ApplicationResponseImporter
             }
         }
 
+        if ($xmlContent === '') {
+            throw new \InvalidArgumentException('Le contenu XML est vide');
+        }
+
         libxml_use_internal_errors(true);
         $dom = new \DOMDocument();
         if (!$dom->loadXML($xmlContent)) {
@@ -99,6 +103,9 @@ class ApplicationResponseImporter
         }
 
         foreach ($docResponseNodes as $drNode) {
+            if (!$drNode instanceof \DOMElement) {
+                continue;
+            }
             $dr = self::parseDocumentResponse($xpath, $drNode);
             if ($dr !== null) {
                 $ar->addDocumentResponse($dr);
@@ -144,6 +151,9 @@ class ApplicationResponseImporter
         $lineNodes = $xpath->query('cac:LineResponse', $node);
         if ($lineNodes) {
             foreach ($lineNodes as $lineNode) {
+                if (!$lineNode instanceof \DOMElement) {
+                    continue;
+                }
                 $lineDesc = self::xval($xpath, 'cac:Response/cbc:Description', null, $lineNode);
                 $lineCode = self::xval($xpath, 'cac:Response/cbc:ResponseCode', null, $lineNode);
                 if ($lineDesc) {
@@ -201,7 +211,7 @@ class ApplicationResponseImporter
         $nodes = $context ? $xpath->query($query, $context) : $xpath->query($query);
         if ($nodes !== false && $nodes->length > 0) {
             $node = $nodes->item(0);
-            $val = trim($node?->nodeValue ?? '');
+            $val = trim($node->nodeValue ?? '');
             return $val !== '' ? $val : $default;
         }
         return $default;
