@@ -98,7 +98,8 @@ XML;
 XML;
         $response = ApplicationResponseImporter::fromXml($xml);
         self::assertTrue($response->isInvoiceResponse());
-        self::assertTrue($response->isAccepted());
+        self::assertFalse($response->isAccepted());
+        self::assertTrue($response->getFirstDocumentResponse()?->isConditionallyAccepted());
         self::assertSame('Accepté sous conditions', $response->getStatusLabel());
     }
 
