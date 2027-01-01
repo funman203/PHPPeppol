@@ -504,7 +504,7 @@ Les contrôles suivants sont des candidats prioritaires, car la règle officiell
 
 - **PEPPOL-EN16931-R003** : BT-10 Buyer reference ou BT-13 Purchase order reference doit être présent. Les deux propriétés sont optionnelles et InvoiceBase::validate() ne vérifie pas qu'au moins une existe.
 - **PEPPOL-EN16931-R010 / R020** : adresse électronique Buyer BT-49 et Seller BT-34 obligatoires. Party::validate() possède un paramètre requireElectronicAddress, mais InvoiceBase::validate() l'appelle sans argument (false).
-- **BR-CO-25 ne s'applique plus à la cible 3.0.22** : cette règle a été retirée des artefacts EN 16931 1.3.16 et n'est donc pas un contrôle manquant dans PHPPeppol pour cette version. Ne pas l'ajouter au validateur PHP. La perte possible de BT-20 lors de certains imports reste néanmoins un défaut de conservation des données, indépendant de cette règle.
+- **BR-CO-25 ne s'applique plus à la cible 3.0.22** : cette règle a été retirée des artefacts EN 16931 1.3.16 publiés avec la release 3.0.21, baseline reprise par 3.0.22-hotfix. Ce n'est donc pas un contrôle manquant dans PHPPeppol pour cette version. Ne pas l'ajouter au validateur PHP. La perte possible de BT-20 lors de certains imports reste néanmoins un défaut de conservation des données, indépendant de cette règle.
 - **BR-CO-26** : au moins l'un des identifiants Seller BT-29, BT-30 ou BT-31 doit être fourni. L'objet Party possède companyId / vatId, mais cette condition transversale n'est pas vérifiée par InvoiceBase::validate().
 - **BR-CO-18** : une facture doit contenir au moins une ventilation TVA BG-23. InvoiceBase::validate() valide les ventilations présentes mais ne vérifie pas explicitement que la collection est non vide.
 - **BR-CO-19 / BR-CO-20** : si une période de facture ou de ligne est utilisée, au moins une date de début ou de fin doit être fournie. Vérifier les setters actuels et ajouter des tests d'objet/XML.
@@ -618,29 +618,39 @@ La liste de modèles est une liste de départ, à compléter avec les classes ef
 | 2027-01-01 | 2 à 6 — Détail initial | Matrices des champs racine, Parties/Adresses, Paiements, Lignes/Articles/Prix ajoutées ; validators PHP et règles prioritaires BR / PEPPOL rapprochés | Continuer la couverture leaf-by-leaf et vérifier systématiquement les règles restantes contre les artefacts versionnés |
 | 2027-01-01 | 7 — XSD / Schematron | Tests, CI, Composer, CLI et arborescence contrôlés ; aucun validateur XSD / Schematron actif confirmé | Vérifier éventuellement l'historique Git, puis décider d'une stratégie de validation XSD / Schematron réellement exécutable |
 | 2027-01-01 | 5 / 6 — TVA | Distinction normative BT-120 (texte) / BT-121 (code) vérifiée ; comportement d'import/export/validation de VatBreakdown documenté, avec écarts BR-CL-22 et règles de catégories | Vérifier la liste VATEX complète et les règles contextuelles ; BR-CO-25 retirée des contrôles cibles 3.0.22 |
+| 2027-01-01 | 5 — Listes de codes | Comparaison statique des constantes et du chapitre 12 Peppol 3.0.22 : 17 devises locales, 13 moyens de paiement, 18 schemes EAS, types de facture réduits, MIME non alignés, 119 doublons bruts dans UNIT_CODES ; distinctions VAT category B / A-deviation documentées | Faire le diff exhaustif des listes et définir quelles listes doivent être versionnées / partagées |
+
 
 
 ---
 
 ## 9. Références
+- Peppol BIS Billing version 3.0.22, notamment chapitre 12 Code lists : https://docs.peppol.eu/poacc/billing/3.0/bis/
+- ISO 4217 code list du profil Peppol : https://docs.peppol.eu/poacc/billing/3.0/codelist/ISO4217/
+- UNCL 5305 VAT categories : https://docs.peppol.eu/poacc/billing/3.0/codelist/UNCL5305/
+- UNCL 4461 payment means : https://docs.peppol.eu/poacc/billing/3.0/codelist/UNCL4461/
+- Electronic Address Scheme : https://docs.peppol.eu/poacc/billing/3.0/codelist/eas/
+- Release notes Peppol BIS Billing (deltas 3.0.20 / 3.0.21 / 3.0.22-hotfix) : https://docs.peppol.eu/poacc/billing/3.0/release-notes/
+- PEPPOL-EN16931-P0112 — restrictions de pays sur 326 / 384 / 389 : https://docs.peppol.eu/poacc/billing/3.0/rules/ubl-peppol/PEPPOL-EN16931-P0112/
+- Unit of measure : UNECE Recommendation 20 rev. 11 et Recommendation 21 préfixée X, chapitre 11.11 / 12.1.5 : https://docs.peppol.eu/poacc/billing/3.0/bis/
 - BR-AF-10 — VAT exemption reason interdit pour IGIC (catégorie L) : https://docs.peppol.eu/poacc/billing/3.0/rules/ubl-tc434/BR-AF-10/
 - BR-AG-10 — VAT exemption reason interdit pour IPSI (catégorie M) : https://docs.peppol.eu/poacc/billing/3.0/rules/ubl-tc434/BR-AG-10/
-- BR-CO-25 — supprimée des artefacts 1.3.16 utilisés en 3.0.22 : https://docs.peppol.eu/poac/eu/upcoming/pint-eu/specialized-release-notes/ (historique comparatif explicitant le retrait).
+- BR-CO-25 — retrait annoncé dans les artefacts EN 16931 1.3.16 de la release 3.0.21 (baseline reprise en 3.0.22-hotfix) : https://docs.peppol.eu/poacc/billing/3.0/release-notes/.
 - BT-120 — VAT exemption reason text (November 2026 release): https://docs.peppol.eu/poacc/billing/3.0/syntax/ubl-invoice/cac-TaxTotal/cac-TaxSubtotal/cac-TaxCategory/cbc-TaxExemptionReason/
 - BT-121 — VAT exemption reason code / VATEX (November 2026 release): https://docs.peppol.eu/poacc/billing/3.0/syntax/ubl-invoice/cac-TaxTotal/cac-TaxSubtotal/cac-TaxCategory/cbc-TaxExemptionReasonCode/
 - Règles VAT exemption (BR-CL-22, BR-S-10, BR-Z-10, BR-E-10, BR-AE-10, BR-IC-10, BR-G-10, BR-O-10): https://docs.peppol.eu/poacc/billing/3.0/rules/ubl-tc434/
-- Règles globales EN 16931 : https://docs.peppol.eu/poacc/billing/3.0/rules/ubl-tc434/ (tenir compte des retraits/ajouts de la release 3.0.22-hotfix, notamment BR-CO-25 retirée des artefacts 1.3.16).
-- PEPPOL-EN16931-R003 — buyer reference ou purchase order obligatoire : https://docs.peppol.eu/poacc/billing/3.0/2026-Q4/rules/ubl-peppol/PEPPOL-EN16931-R003/
-- PEPPOL-EN16931-R010 / R020 — endpoints électroniques Buyer / Seller : https://docs.peppol.eu/poacc/billing/3.0/2026-Q4/rules/ubl-peppol/
+- Règles globales EN 16931 : https://docs.peppol.eu/poacc/billing/3.0/rules/ubl-tc434/ (tenir compte de la baseline 1.3.16 publiée en 3.0.21 et du hotfix P0112 de 3.0.22).
+- PEPPOL-EN16931-R003 — buyer reference ou purchase order obligatoire : https://docs.peppol.eu/poacc/billing/3.0/rules/ubl-peppol/PEPPOL-EN16931-R003/
+- PEPPOL-EN16931-R010 / R020 — endpoints électroniques Buyer / Seller : https://docs.peppol.eu/poacc/billing/3.0/rules/ubl-peppol/
 - BR-CO-13 — formule du total HT : https://docs.peppol.eu/poacc/billing/3.0/rules/ubl-tc434/BR-CO-13/
 - BR-CO-17 — montant TVA par ventilation : https://docs.peppol.eu/poacc/billing/3.0/rules/ubl-tc434/BR-CO-17/
 - BR-CO-23 / BR-CO-24 — raisons des remises et majorations de ligne : https://docs.peppol.eu/poacc/billing/3.0/rules/ubl-tc434/BR-CO-23/
-- PEPPOL-EN16931-R003 — buyer reference ou commande : https://docs.peppol.eu/poacc/billing/3.0/2026-Q4/rules/ubl-peppol/PEPPOL-EN16931-R003/
-- BR-CO-25 — règle historique retirée dans les artefacts 1.3.16 ; ne pas appliquer à Peppol 3.0.22 : https://peppol.org/documentation/technical-documentation/post-award-documentation/ (release notes et versions publiées).
+- PEPPOL-EN16931-R003 — buyer reference ou commande : https://docs.peppol.eu/poacc/billing/3.0/rules/ubl-peppol/PEPPOL-EN16931-R003/
+- BR-CO-25 — règle retirée dans la baseline 1.3.16 : voir les release notes officielles Peppol BIS Billing 3.0, section 3.0.21 : https://docs.peppol.eu/poacc/billing/3.0/release-notes/.
 - BR-CO-26 — identifiant vendeur requis : https://docs.peppol.eu/poacc/billing/3.0/rules/ubl-tc434/BR-CO-26/
-- Détails du groupe Seller Party : https://docs.peppol.eu/poacc/billing/3.0/2026-Q4/syntax/ubl-invoice/cac-AccountingSupplierParty/cac-Party/
-- Détails du groupe Buyer Party : https://docs.peppol.eu/poacc/billing/3.0/2026-Q4/syntax/ubl-invoice/cac-AccountingCustomerParty/cac-Party/
-- Adresse postale Seller : https://docs.peppol.eu/poacc/billing/3.0/2026-Q4/syntax/ubl-invoice/cac-AccountingSupplierParty/cac-Party/cac-PostalAddress/
+- Détails du groupe Seller Party : https://docs.peppol.eu/poacc/billing/3.0/syntax/ubl-invoice/cac-AccountingSupplierParty/cac-Party/
+- Détails du groupe Buyer Party : https://docs.peppol.eu/poacc/billing/3.0/syntax/ubl-invoice/cac-AccountingCustomerParty/cac-Party/
+- Adresse postale Seller : https://docs.peppol.eu/poacc/billing/3.0/syntax/ubl-invoice/cac-AccountingSupplierParty/cac-Party/cac-PostalAddress/
 - Ligne de facture : https://docs.peppol.eu/poacc/billing/3.0/syntax/ubl-invoice/cac-InvoiceLine/
 - Article : https://docs.peppol.eu/poacc/billing/3.0/syntax/ubl-invoice/cac-InvoiceLine/cac-Item/
 - Prix : https://docs.peppol.eu/poacc/billing/3.0/syntax/ubl-invoice/cac-InvoiceLine/cac-Price/
@@ -1148,7 +1158,7 @@ Une fois les mappings confirmés, les premiers contrôles PHP candidats sont :
 1. Référence acheteur ou commande présente (PEPPOL-EN16931-R003).
 2. EndpointID vendeur et acheteur requis, avec schemeID valide (PEPPOL-EN16931-R010 / R020 et règles SchemeID).
 3. Au moins un identifiant vendeur (BR-CO-26), avec validation du schemeID lorsqu'il existe.
-4. Ne pas implémenter BR-CO-25 : elle est absente des artefacts 1.3.16 utilisés par Peppol 3.0.22. Vérifier séparément la conservation de BT-20 à l'import.
+4. Compléter la comparaison des code lists à partir de la section 11.13 ; ne pas modifier les constantes avant validation des versions officielles.
 5. Raison ou code raison sur chaque AllowanceCharge document et ligne (BR-CO-21 à BR-CO-24).
 6. Vérification des relations des totaux actifs, incluant BT-114 lorsque ce champ sera modélisé.
 7. Mutual exclusion BT-7 / BT-8, ainsi que code list UNCL2005 du BT-8.
@@ -1186,15 +1196,18 @@ Références détaillées :
 
 #### Version de la liste VATEX : attention à ne pas mélanger 3.0.22 et 3.1.0
 
-L'audit cible Peppol BIS Billing **3.0.22-hotfix**. Les release notes distinguent explicitement :
-- 3.0.22-hotfix : ajout de VATEX-EU-135-1 à la liste VATEX (ce code est présent dans InvoiceConstants::VAT_EXEMPTION_REASONS) ;
-- 3.1.0 : ajout de 18 codes VATEX-ES pour l'usage domestique en Espagne, annoncés dans la release de novembre 2026 ; ces ajouts ne doivent pas être considérés comme obligatoires pour une implémentation qui cible strictement 3.0.22.
+L'audit cible Peppol BIS Billing **3.0.22-hotfix**. Les release notes permettent de distinguer les changements :
+- **3.0.20 (novembre 2025)** : ajout de VATEX-EU-135-1 à la liste VATEX. Ce code doit donc déjà être présent dans le périmètre actuel 3.0.22.
+- **3.0.21 (mai 2026)** : le tableau de changements de listes ne signale aucune modification VATEX.
+- **3.0.22-hotfix (octobre 2026)** : seule la règle P0112 relative aux types de facture et aux pays est modifiée ; aucun changement VATEX n'est annoncé.
+- **3.1.0 (novembre 2026)** : les release notes prévoient 18 codes VATEX-ES pour l'usage domestique en Espagne ; ces ajouts ne font pas partie de la cible 3.0.22.
 
-Premier comptage du tableau InvoiceConstants::VAT_EXEMPTION_REASONS : **88 codes**, dont VATEX-EU-135-1 et aucun VATEX-ES. Cela est cohérent avec le delta annoncé pour la cible 3.0.22 ; ne pas ajouter les 18 codes espagnols dans ce chantier sans décision explicite de prendre aussi en charge 3.1.0. Le contrôle exact de chaque clé contre l'artefact officiel 3.0.22 reste à consigner avant de marquer BR-CL-22 comme complètement couvert.
+Premier comptage du tableau InvoiceConstants::VAT_EXEMPTION_REASONS : **88 codes**, dont VATEX-EU-135-1 et aucun VATEX-ES. La présence de VATEX-EU-135-1 est cohérente avec l'ajout 3.0.20 ; elle ne prouve pas à elle seule que les 88 entrées correspondent exactement à la liste 3.0.22. Le contrôle exhaustif, dans les deux sens, reste à effectuer avant de marquer BR-CL-22 comme complètement couvert. Ne pas ajouter les codes VATEX-ES de 3.1.0 dans ce chantier sans décision explicite de prendre aussi en charge cette version.
 
 Références :
-- Release notes BIS Billing 3.0 (sections 3.0.22-hotfix et 3.1.0) : https://docs.peppol.eu/poacc/billing/3.0/release-notes/
+- Release notes BIS Billing 3.0 : https://docs.peppol.eu/poacc/billing/3.0/release-notes/
 - Liste VATEX publiée pour le profil 3.0 : https://docs.peppol.eu/poacc/billing/3.0/codelist/vatex/
+
 
 #### État normatif à refléter dans la matrice
 
@@ -1217,6 +1230,61 @@ Tests futurs à ajouter :
 - vérifier le comportement du mode lenient pour conserver les valeurs sources BT-120 et BT-121 même si elles sont invalides.
 
 La correction éventuelle doit être conçue de façon à préserver le principe d'import lenient : les valeurs déclarées dans le XML restent récupérables, les incohérences deviennent des warnings et aucun texte source n'est remplacé silencieusement.
+
+
+
+### 11.13 Audit initial des listes de codes et des champs normalisés
+
+**Statut : première comparaison statique effectuée ; ce n'est pas encore une comparaison exhaustive de chaque clé.**
+
+Sources principales : chapitre 12 de Peppol BIS Billing 3.0.22, release notes 3.0.21 / 3.0.22-hotfix, ainsi que les pages de codelist officielles. Il faut prendre garde à la différence entre :
+- la liste UN/CEFACT ou ISO de base ;
+- le sous-ensemble spécifiquement retenu par Peppol BIS ;
+- les restrictions contextuelles (pays, profil, catégorie de TVA, etc.).
+
+Une liste PHP qui contient certains codes officiels n'est pas nécessairement conforme : elle peut omettre des valeurs valides, accepter des valeurs retirées, mélanger deux listes différentes ou ne pas appliquer les restrictions contextuelles.
+
+| Champ / usage | Référence Peppol 3.0.22 | Implémentation PHP actuelle | Contrôle effectué | Premier constat |
+|---|---|---|---|---|
+| BT-3 — InvoiceTypeCode | Table 10, subset UNTDID 1001 D.16B ; BR-CL-01, P0100/P0101 et P0112 | INVOICE_TYPE_CODES : 6 clés (380, 381, 386, 384, 383, 389) | setInvoiceTypeCode() vérifie uniquement l'appartenance à cette liste | **Sous-ensemble local nettement incomplet et mélange de types Invoice/CreditNote** : Table 10 contient bien plus de types, dont 326 ; 381 est un type de CreditNote (Table 11), pas de facture. Les restrictions P0112 sur 326, 384 et 389 sont contextuelles et ne sont pas contrôlées par cette simple liste. |
+| BT-5 / BT-6 et @currencyID | ISO 4217 alpha-3 ; BR-CL-03/04/05 | CURRENCY_CODES : 17 valeurs | setDocumentCurrencyCode() vérifie l'appartenance à la liste | **Liste beaucoup trop réduite** : la norme demande les codes ISO 4217, pas une sélection de 17 devises. En plus, BGN est encore accepté alors qu'il a été retiré de la liste Peppol lors de la release 3.0.21 ; XCG a été ajouté mais n'est pas présent. Une comparaison complète à la liste officielle est nécessaire. |
+| BT-151 / BT-95 / BT-102 / BT-118 — VAT category | Subset UNCL5305 D.16B défini à la Table 14 | VAT_CATEGORIES : 9 codes (S, Z, E, AE, K, G, O, L, M) | InvoiceLine::setVatCategory() et AllowanceCharge::validate() contrôlent l'appartenance | Les 9 codes correspondent aux valeurs de la Table 14 du profil Peppol Billing 3.0.22. **Ne pas ajouter automatiquement B** parce qu'il existe dans le code UNCL5305 de base : B correspond au split payment italien / A-deviation et doit être traité comme une extension nationale distincte. Les règles BR-B-01/B-02 existent dans le corpus de règles mais ne suffisent pas à remplacer la restriction explicite du profil. |
+| BT-81 — PaymentMeansCode | UNCL4461 D.16B, liste complète | PAYMENT_MEANS_CODES : 13 codes | PaymentInfo::setPaymentMeansCode() et validate() contrôlent l'appartenance | **Liste trop réduite** : la liste officielle inclut notamment 69 (Transfer Advice) et 98 (JP, Electronically Recorded Monetary Claims), absents des 13 valeurs locales. Le code 69 a été ajouté aux listes Peppol précédemment ; la table D.16B actuelle contient également 98. La validation rejette donc des codes valides du référentiel. |
+| BT-34 / BT-49 — Endpoint schemeID | CEF Electronic Address Scheme (EAS) ; règles d'identifiant électronique | ELECTRONIC_ADDRESS_SCHEMES : 18 codes | ElectronicAddress::setSchemeId() vérifie l'appartenance | **Liste trop réduite et périmée** : l'EAS Peppol comprend bien davantage de codes ; 0037 figure encore dans le tableau PHP alors qu'il a été retiré lors de la release 3.0.21. En conséquence le modèle peut rejeter des schemes valides et accepter un scheme supprimé. EAS est distinct de la liste ICD ISO 6523. |
+| BT-152 / BT-96 / BT-103 — unitCode | UNECE Recommendation 20 rev. 11 (2015) et Recommendation 21 avec préfixe X | UNIT_CODES : 284 entrées textuelles dans le tableau source, mais seulement 165 clés uniques ; UNIT_CODES_SHORT est destiné à l'affichage | InvoiceLine::setUnitCode() contrôle UNIT_CODES | **À auditer en détail** : le commentaire source annonce Recommendation 20 rev. 16 (2021), alors que Peppol 3.0.22 référence Rec. 20 rev. 11 et les codes Rec. 21 préfixés par X. Le tableau source comporte 119 occurrences de clés en doublon (284 déclarations pour 165 clés PHP effectives), qui sont écrasées par la sémantique des tableaux PHP. Vérifier la liste de valeurs et les codes X de Rec. 21 avant de conclure sur la couverture. UNIT_CODES_SHORT est utilisé pour l'affichage compact par InvoiceHtmlRenderer, pas pour valider les documents. |
+| BT-125-1 — mimeCode de pièce jointe | Subset IANA Media Types, Table 16 | SUPPORTED_MIME_TYPES : 12 valeurs | AttachedDocument::setMimeType() et validate() vérifient l'appartenance | **Différence avec la liste du profil** : Peppol 3.0.22 indique six types (PDF, PNG, JPEG, CSV, XLSX, ODS). Le tableau local accepte notamment GIF, XML, ZIP, TXT et XLS non présents dans cette liste, mais rejette application/vnd.oasis.opendocument.spreadsheet, qui y figure. À aligner sur le profil, ou à documenter explicitement comme extension hors profil. |
+| BT-40 / BT-55 / BT-159 — country code | ISO 3166-1 alpha-2 ; BR-CL-14 | validateCountryCode() | Expression régulière à deux lettres majuscules | **Format seulement** : deux lettres ne prouvent pas que le code existe dans ISO 3166-1. Contrôle de liste manquant. |
+| schemeID d'identifiants d'organisation / article | ISO 6523 ICD ; BR-CL-10 / BR-CL-11 / règles liées à BT-157 | Pas de liste ICD dédiée ; plusieurs attributs schemeID ne sont pas modélisés | Aucun contrôle de liste complet identifié | Ne pas réutiliser EAS pour ICD : ce sont deux listes différentes. L'absence de schemeID dans PartyIdentification / CompanyID et son contrôle est déjà un écart de modèle et de validation. |
+| BT-158 — ItemClassificationCode/@listID | UNCL7143 D.16B | itemClassificationListId, un seul code scalaire | Pas de validation de liste repérée | La valeur est conservée mais son appartenance à UNCL7143 n'est pas contrôlée ; la répétabilité de CommodityClassification est un écart distinct. |
+| BT-97 / BT-98 et BT-104 / BT-105 — allowance / charge reason codes | UNCL5189 / UNCL7161 D.16B | AllowanceCharge.reasonCode, chaîne nullable | AllowanceCharge::validate() ne vérifie que montant, catégorie TVA et cohérence base/taux | Aucun contrôle de la liste de codes ni de la distinction entre la liste des motifs de remise et celle des motifs de majoration n'a été identifié. |
+| BT-8 — VAT point date code | Subset UNCL2005 D.16B | Pas de propriété InvoicePeriod DescriptionCode | Pas d'import / export ni de validation | Élément absent du modèle ; pas de contrôle de liste. |
+| BT-121 — VAT exemption reason code | CEF VATEX ; BR-CL-22 | VAT_EXEMPTION_REASONS : 88 codes | Vérifié dans InvoiceLine::setVatExemptionReason(), pas dans VatBreakdown::validate() | Le code est validé sur le chemin setter de ligne mais pas sur toutes les ventilations construites / importées. Comparaison exacte des 88 codes à l'artefact 3.0.22 toujours nécessaire (voir 11.12). |
+
+#### Listes de codes à garder distinctes
+
+- **EAS** : schemeID des adresses électroniques Peppol (BT-34 / BT-49).
+- **ICD** : schemeID d'identifiants d'organisations / personnes / articles (par exemple PartyIdentification, CompanyID, StandardItemIdentification).
+- **ISO 4217** : codes devise et currencyID ; ne pas confondre avec une liste de devises commerciales choisies localement.
+- **UNCL 1001** : types de documents, avec des sous-ensembles différents pour Invoice et CreditNote.
+- **UNCL 4461** : moyens de paiement ; la liste du profil renvoie au code list D.16B complet.
+- **UNCL 5305** : catégories de taxe ; le profil Peppol sélectionne son propre sous-ensemble (Table 14).
+- **UNCL 7143** : schémas de classification article, distincts des codes de classification eux-mêmes.
+- **UNCL 5189 / 7161** : raisons de remise et de majoration, listes différentes.
+- **UNCL 2005** : date de point de taxation.
+- **IANA Media Types** : le profil ne retient qu'un sous-ensemble explicite pour les pièces jointes.
+- **UNECE Rec. 20 / Rec. 21** : unités ; les codes Rec. 21 sont préfixés par X.
+
+#### Priorités de suite pour les listes
+
+1. Comparer les tableaux ISO4217, EAS et VATEX de InvoiceConstants aux codelists effectives de 3.0.22, dans les deux sens (entrées manquantes et entrées indûment présentes).
+2. Remplacer la sélection locale de moyens de paiement par une validation basée sur la liste UNCL4461 D.16B complète ou par une constante versionnée correspondante.
+3. Séparer InvoiceTypeCode et CreditNoteTypeCode, compléter les valeurs Table 10 / Table 11 et ajouter les contrôles contextuels P0100/P0101/P0112.
+4. Mettre la validation des MIME types en cohérence avec la Table 16 du profil.
+5. Faire le diff exhaustif des unités Rec. 20 rev. 11 et Rec. 21 préfixées X ; supprimer les doublons de clés et mettre à jour la source documentaire.
+6. Ajouter les listes manquantes et contrôles ICD, UNCL7143, UNCL5189, UNCL7161 et UNCL2005 au fur et à mesure de la modélisation de leurs champs.
+7. Étendre validateCountryCode() à une validation réelle ISO 3166-1, en tenant compte des codes permis par Peppol et des exceptions éventuelles.
+
+**Aucune de ces listes n'est modifiée dans cette PR** : ce bloc documente uniquement les résultats de l'audit et prépare des changements séparés.
 
 
 ## 12. Observations précises sur l'importateur / exportateur
@@ -1301,6 +1369,6 @@ Il faut ajouter des tests de round-trip couvrant BaseQuantity différent de 1 et
 La prochaine session doit poursuivre l'audit documentaire sans modifier le code. Les sections 11.6 à 11.11 contiennent désormais une première matrice des éléments racine, des groupes complexes et des validations. La couverture n'est pas encore exhaustive. Priorités :
 
 1. Compléter le mapping leaf-by-leaf en partant de la section 10, notamment pour TaxTotal / TaxSubtotal, LegalMonetaryTotal, AdditionalDocumentReference et leurs attributs ; ajouter pour chaque champ le BT exact, la propriété PHP, la méthode d'import et la méthode d'export.
-2. Confirmer les observations de section 11 par références de code et tests existants ; les champs BT-120 / BT-121 et les règles TVA sont détaillés en section 11.12.
+2. Confirmer les observations de section 11 par références de code et tests existants ; les points à reprendre en priorité sont les listes de section 11.13 et les validations contextuelles.
 3. Étudier les écarts de cardinalité les plus structurants : BillingReference, PaymentMeans, TaxTotal / BT-6 / BT-111, PartyIdentification, PartyTaxScheme, CommodityClassification et AdditionalItemProperty.
 4. Compléter le registre des règles normatives et leur statut de validation, puis définir les premiers tests manquants. Ne pas modifier le mode lenient ni le traitement de la source de vérité XML avant un lot spécifique.
