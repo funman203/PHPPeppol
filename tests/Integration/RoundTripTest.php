@@ -749,7 +749,7 @@ class RoundTripTest extends TestCase
         $uri = 'https://example.be/documents/justificatif.pdf?ref=123&lang=fr';
         $invoice = $this->buildInvoiceBase();
         $invoice->addExternalDocumentReference(
-            new ExternalDocumentReference($uri, 'JUSTIF-123', 'Justificatif de livraison', 'Supporting document')
+            new ExternalDocumentReference($uri, 'JUSTIF-123', 'Justificatif de livraison', '130')
         );
 
         $xml = (new XmlExporter($invoice))->toUbl21();
@@ -763,7 +763,7 @@ class RoundTripTest extends TestCase
         $this->assertSame($uri, $references[0]->getUri());
         $this->assertSame('JUSTIF-123', $references[0]->getId());
         $this->assertSame('Justificatif de livraison', $references[0]->getDescription());
-        $this->assertSame('Supporting document', $references[0]->getDocumentType());
+        $this->assertSame('130', $references[0]->getDocumentType());
 
         $html = (new InvoiceHtmlRenderer())->render($imported);
         $this->assertStringContainsString('href="https://example.be/documents/justificatif.pdf?ref=123&amp;lang=fr"', $html);
