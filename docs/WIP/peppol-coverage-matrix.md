@@ -2,7 +2,7 @@
 
 > **Document de travail prioritaire** — première cartographie pratique du modèle PHP, de l'import XML et de l'export XML.
 >
-> **Référentiel de départ :** Invoice et CreditNote UBL 2.1 / Peppol BIS Billing 3.0.22-hotfix, état du dépôt inspecté le 2027-01-01. Les PR #7 à #15 sont intégrées à `main`. Les éléments communs sont cartographiés ensemble ; les différences et limites propres aux notes de crédit sont signalées en section 6.  
+> **Référentiel de départ :** Invoice et CreditNote UBL 2.1 / Peppol BIS Billing 3.0.22-hotfix, état du dépôt inspecté le 2027-01-01. Les PR #7 à #18 sont intégrées à `main`. Les éléments communs sont cartographiés ensemble ; les différences et limites propres aux notes de crédit sont signalées en section 6.  
 > **Document complémentaire :** [notes approfondies, anomalies, règles BR et sujets techniques](peppol-coverage-audit.md).
 
 ## Objectif et périmètre
@@ -266,3 +266,17 @@ La PR #7 a corrigé le formatage des valeurs décimales non-Amount et documenté
 6. Ne faire évoluer l'API publique qu'après avoir défini la représentation nécessaire et les contraintes de compatibilité.
 
 Cette synthèse clôt la première passe de l'audit de couverture. Elle ne constitue pas une autorisation de développer tous les points listés.
+
+
+## 11. Documents complémentaires : ApplicationResponse
+
+En complément des factures et notes de crédit couvertes par cette matrice, PHPPeppol prend désormais en charge les deux transactions Peppol 3.0 basées sur UBL `ApplicationResponse` (PR #18) :
+
+- **Invoice Response 3.0** : réponse métier à une facture ou une note de crédit, avec son code de réponse, sa référence documentaire et ses motifs éventuels.
+- **Message Level Response (MLR) 3.0** : réponse technique au traitement d'un message Peppol, référencée par l'identifiant du message d'origine.
+
+La prise en charge comprend le modèle commun `ApplicationResponse`, l'import XML, l'export XML et `ApplicationResponseHtmlRenderer` (français, néerlandais et anglais). L'import conserve notamment les motifs de statut et les diagnostics par ligne ; les codes de réponse inconnus sont préservés plutôt que supprimés.
+
+Les deux fixtures anonymisées du dépôt couvrent les cas d'acceptation. Un cas synthétique couvre le rejet MLR et ses diagnostics. Il ne remplace pas encore un exemple réel de rejet.
+
+Cette prise en charge est documentée séparément de la matrice BT/BG de Billing : les ApplicationResponse ont leurs propres transactions, identifiants, codes et règles. La présence de l'import/export ne signifie pas que les XML générés sont validés par l'ensemble des schémas XSD et règles Schematron officiels. Cette validation complète reste hors périmètre.
