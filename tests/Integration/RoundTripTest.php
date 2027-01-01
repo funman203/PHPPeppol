@@ -732,9 +732,9 @@ class RoundTripTest extends TestCase
         $this->assertSame('Vendeur sans TVA SA', $seller->getName());
         $this->assertNull($seller->getVatId());
         $this->assertSame('0123456789', $seller->getCompanyId());
-        $this->assertSame('', $seller->getAddress()->getStreetName());
+        $this->assertNull($seller->getAddress()->getStreetName());
         $this->assertSame('Liège', $seller->getAddress()->getCityName());
-        $this->assertSame('', $seller->getAddress()->getPostalZone());
+        $this->assertNull($seller->getAddress()->getPostalZone());
         $this->assertSame('BE', $seller->getAddress()->getCountryCode());
     }
 
