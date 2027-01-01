@@ -44,6 +44,7 @@ class InvoiceHtmlRenderer
         $this->qrCodeUrlCallback = $callback;
         return $this;
     }
+    /** @var array<string, array<string, string>> */
     private static array $labels = [
         'fr' => [
             'invoice' => 'FACTURE',
@@ -336,7 +337,7 @@ class InvoiceHtmlRenderer
                 $l('seller_ref') => $line->getSellerItemId(),
                 $l('buyer_item_ref') => $line->getBuyerItemId(),
                 $l('gtin') => $line->getStandardItemId(),
-                ($line->getItemClassificationListId() ?? 'Classif.') => $line->getItemClassificationCode(),
+                $line->getItemClassificationListId() => $line->getItemClassificationCode(),
                 $l('origin') => $line->getOriginCountryCode(),
                 $l('order_line') => $line->getOrderLineReference(),
             ]);
@@ -556,9 +557,9 @@ class InvoiceHtmlRenderer
         // ── Footer ───────────────────────────────────────────────
         $html .= '<div class="pep-footer">';
         $footerLeft = array_filter([
-            $seller?->getName(),
-            $seller?->getVatId() ? $l('vat_label') . ' ' . $seller->getVatId() : null,
-            $seller?->getCompanyLegalForm(),
+            $seller->getName(),
+            $seller->getVatId() ? $l('vat_label') . ' ' . $seller->getVatId() : null,
+            $seller->getCompanyLegalForm(),
         ]);
         $html .= '<div class="pep-footer-legal">' . $this->e(implode(' · ', $footerLeft)) . '</div>';
         $html .= '<div>' . $l('generated') . ' ' . date('d/m/Y') . ' ' . $l('at') . ' ' . date('H:i') . ' · Peppol UBL 2.1</div>';
@@ -647,10 +648,10 @@ class InvoiceHtmlRenderer
         }
 
         foreach (array_filter([
-            $this->label('vat_label') => $party?->getVatId(),
-            $this->label('company_id') => $party?->getCompanyId(),
-            $party?->getCompanyLegalForm() ? '' : null => $party?->getCompanyLegalForm(),
-            '✉' => $party?->getEmail(),
+            $this->label('vat_label') => $party->getVatId(),
+            $this->label('company_id') => $party->getCompanyId(),
+            $party->getCompanyLegalForm() ? '' : null => $party->getCompanyLegalForm(),
+            '✉' => $party->getEmail(),
         ]) as $tagLabel => $tagValue) {
             if ($tagValue) {
                 $html .= '<span class="pep-tag">'
@@ -659,7 +660,7 @@ class InvoiceHtmlRenderer
             }
         }
 
-        if ($party?->getElectronicAddress()) {
+        if ($party->getElectronicAddress()) {
             $ea = $party->getElectronicAddress();
             $html .= '<span class="pep-tag">'
                 . $this->label('peppol') . ' ' . $this->e($ea->getSchemeId())
