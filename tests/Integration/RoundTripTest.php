@@ -415,6 +415,81 @@ class RoundTripTest extends TestCase
         $this->assertSame('VATEX-EU-IC', array_values($imported->getVatBreakdown())[0]->getExemptionReason());
     }
 
+    public function testRoundTripTexteMotifExonerationPersonnalise(): void
+    {
+        $original = new \PeppolInvoice('INV-EXEMPT-TEXT-001', '2025-03-15');
+        $original->setDueDate('2025-04-15');
+        $original->setSeller($this->makeParty('Vendeur SA', 'BE0123456789'));
+        $original->setBuyer($this->makeParty('Acheteur SPRL', 'BE0987654321'));
+        $original->addLine(
+            id: '1',
+            name: 'Livraison intracommunautaire',
+            quantity: 1.0,
+            unitCode: 'C62',
+            unitPrice: 100.00,
+            vatCategory: 'K',
+            vatRate: 0.0,
+            vatExemptionReason: 'VATEX-EU-IC'
+        );
+        $original->calculateTotals();
+
+        $customText = 'Exonération selon le régime intracommunautaire — texte fourni par le système source.';
+        $breakdown = array_values($original->getVatBreakdown())[0];
+        $breakdown->setExemptionReasonText($customText);
+
+        $xml = (new XmlExporter($original))->toUbl21();
+        $dom = new \DOMDocument();
+        $this->assertTrue($dom->loadXML($xml));
+        $xpath = new \DOMXPath($dom);
+        $xpath->registerNamespace('cac', 'urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2');
+        $xpath->registerNamespace('cbc', 'urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2');
+
+        $this->assertSame(
+            $customText,
+            $xpath->query('//cac:TaxSubtotal/cac:TaxCategory/cbc:TaxExemptionReason')->item(0)?->textContent
+        );
+
+        // Le mode strict recalcule les montants, mais doit conserver BT-120.
+        $strictImport = \PeppolInvoice::fromXml($xml);
+        $this->assertSame(
+            $customText,
+            array_values($strictImport->getVatBreakdown())[0]->getExemptionReasonText()
+        );
+
+        // Le mode lenient doit également préserver le texte, même sans avertissement.
+        $lenientImport = \PeppolInvoice::fromXml($xml, strict: false);
+        $this->assertSame(
+            $customText,
+            array_values($lenientImport->getVatBreakdown())[0]->getExemptionReasonText()
+        );
+
+        // BT-120 peut aussi être utilisé seul, sans code BT-121.
+        $textOnly = new \PeppolInvoice('INV-EXEMPT-TEXT-ONLY-001', '2025-03-15');
+        $textOnly->setDueDate('2025-04-15');
+        $textOnly->setSeller($this->makeParty('Vendeur SA', 'BE0123456789'));
+        $textOnly->setBuyer($this->makeParty('Acheteur SPRL', 'BE0987654321'));
+        $textOnly->addLine(
+            id: '1',
+            name: 'Opération exonérée',
+            quantity: 1.0,
+            unitCode: 'C62',
+            unitPrice: 100.00,
+            vatCategory: 'E',
+            vatRate: 0.0
+        );
+        $textOnly->calculateTotals();
+        $textOnlyReason = 'Exonération décrite en texte libre, sans code VATEX.';
+        array_values($textOnly->getVatBreakdown())[0]->setExemptionReasonText($textOnlyReason);
+
+        $textOnlyXml = (new XmlExporter($textOnly))->toUbl21();
+        $textOnlyImport = \PeppolInvoice::fromXml($textOnlyXml);
+        $textOnlyVat = array_values($textOnlyImport->getVatBreakdown())[0];
+
+        $this->assertNull($textOnlyVat->getExemptionReason());
+        $this->assertSame($textOnlyReason, $textOnlyVat->getExemptionReasonText());
+        $this->assertSame([], $textOnlyVat->validate());
+    }
+
     public function testImportLenientPreserveDeclaredVatBreakdownWhenInconsistent(): void
     {
         $original = new \PeppolInvoice('INV-VAT-IMPORT-001', '2025-03-15');
