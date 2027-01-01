@@ -417,7 +417,7 @@ class RoundTripTest extends TestCase
 
     public function testRoundTripTexteMotifExonerationPersonnalise(): void
     {
-        $original = new \\PeppolInvoice('INV-EXEMPT-TEXT-001', '2025-03-15');
+        $original = new \PeppolInvoice('INV-EXEMPT-TEXT-001', '2025-03-15');
         $original->setDueDate('2025-04-15');
         $original->setSeller($this->makeParty('Vendeur SA', 'BE0123456789'));
         $original->setBuyer($this->makeParty('Acheteur SPRL', 'BE0987654321'));
@@ -438,9 +438,9 @@ class RoundTripTest extends TestCase
         $breakdown->setExemptionReasonText($customText);
 
         $xml = (new XmlExporter($original))->toUbl21();
-        $dom = new \\DOMDocument();
+        $dom = new \DOMDocument();
         $this->assertTrue($dom->loadXML($xml));
-        $xpath = new \\DOMXPath($dom);
+        $xpath = new \DOMXPath($dom);
         $xpath->registerNamespace('cac', 'urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2');
         $xpath->registerNamespace('cbc', 'urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2');
 
@@ -450,14 +450,14 @@ class RoundTripTest extends TestCase
         );
 
         // Le mode strict recalcule les montants, mais doit conserver BT-120.
-        $strictImport = \\PeppolInvoice::fromXml($xml);
+        $strictImport = \PeppolInvoice::fromXml($xml);
         $this->assertSame(
             $customText,
             array_values($strictImport->getVatBreakdown())[0]->getExemptionReasonText()
         );
 
         // Le mode lenient doit également préserver le texte, même sans avertissement.
-        $lenientImport = \\PeppolInvoice::fromXml($xml, strict: false);
+        $lenientImport = \PeppolInvoice::fromXml($xml, strict: false);
         $this->assertSame(
             $customText,
             array_values($lenientImport->getVatBreakdown())[0]->getExemptionReasonText()
