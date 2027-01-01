@@ -667,6 +667,13 @@ class RoundTripTest extends TestCase
         $charge->appendChild($chargeCategory);
         $taxTotal->parentNode->insertBefore($charge, $taxTotal);
 
+        // Le total BT-108 doit accompagner la majoration ajoutée au document.
+        $legalMonetaryTotal = $xpath->query('/ubl:Invoice/cac:LegalMonetaryTotal')->item(0);
+        $this->assertNotNull($legalMonetaryTotal);
+        $declaredChargeTotal = $dom->createElementNS($cbcNs, 'cbc:ChargeTotalAmount', '10.00');
+        $declaredChargeTotal->setAttribute('currencyID', 'EUR');
+        $legalMonetaryTotal->appendChild($declaredChargeTotal);
+
         try {
             \PeppolInvoice::fromXml($dom->saveXML(), strict: false);
             $this->fail('Une majoration sans ligne de même catégorie doit être signalée en mode lenient.');
