@@ -622,6 +622,8 @@ La liste de modèles est une liste de départ, à compléter avec les classes ef
 | 2027-01-01 | 5 — Unités | Rapprochement de UNIT_CODES avec la règle BR-CL-23 : seuls des codes Rec. 21 non préfixés sont présents pour les unités de paquetage, les codes X requis sont absents ; 119 doublons de clés détectés | Ajouter des tests positifs / négatifs X-prefixed et reconstruire la liste source avant modification |
 | 2027-01-01 | 6 — Règles BR | Vérification des pages Peppol 3.0 : BR-CO-18 à 24 et BR-CO-26 détaillées ; BR-CO-19 autorise BT-8 seul ; BR-29/30 sont les contrôles d'ordre de dates ; corrections aux références BR-31..44 | Continuer le registre des règles de TVA par catégorie, des montants décimaux et des dépendances conditionnelles |
 | 2027-01-01 | 6 — TVA catégories | Vérification des règles de catégories : BR-E-10, BR-AE-10, BR-IC-10, BR-G-10, BR-O-10 et interdictions BR-S-10, BR-Z-10, BR-AF-10, BR-AG-10 ; BR-CL-17 inclut aussi B avec BR-B-01/02 | Compléter les règles catégorielles restantes et rapprocher les taux / bases calculés avec le Schematron officiel |
+| 2027-01-01 | 6 — TVA par catégorie | Règles représentatives S/Z/E/AE/K/G/O/L/M/B inventoriées ; défaut d'export Percent catégorie O confirmé dans trois contextes ; règles d'exclusivité O-11 à O-14 et contraintes IC identifiées | Vérifier les règles catégorie-par-catégorie restantes et relever les méthodes PHP exactes pour chaque contrôle manquant |
+
 
 
 
@@ -631,6 +633,13 @@ La liste de modèles est une liste de départ, à compléter avec les classes ef
 ---
 
 ## 9. Références
+- BR-S-05 à BR-S-10 — taux, bases, taxe et motif pour la catégorie S : https://docs.peppol.eu/poacc/billing/3.0/rules/ubl-tc434/
+- BR-Z-05 à BR-Z-10 — taux nul, taxe et motif pour la catégorie Z : https://docs.peppol.eu/poacc/billing/3.0/rules/ubl-tc434/
+- BR-E-05 à BR-E-10 — taux nul, taxe et motif pour la catégorie E : https://docs.peppol.eu/poacc/billing/3.0/rules/ubl-tc434/
+- BR-AE-05 à BR-AE-10 — reverse charge : https://docs.peppol.eu/poacc/billing/3.0/rules/ubl-tc434/
+- BR-G-05 à BR-G-10 — export outside EU : https://docs.peppol.eu/poacc/billing/3.0/rules/ubl-tc434/
+- BR-O-05 à BR-O-14 — not subject to VAT, absence de taux et exclusivité : https://docs.peppol.eu/poacc/billing/3.0/rules/ubl-tc434/
+- BR-IC-11 / BR-IC-12 — date / période et pays de livraison requis pour intra-community supply : https://docs.peppol.eu/poacc/billing/3.0/rules/ubl-tc434/
 - BR-CL-17 — codes des catégories TVA (inclut B) : https://docs.peppol.eu/poacc/billing/3.0/rules/ubl-tc434/BR-CL-17/
 - BR-B-01 — catégorie B réservée aux factures domestiques italiennes : https://docs.peppol.eu/poacc/billing/3.0/rules/ubl-tc434/BR-B-01/
 - BR-B-02 — catégorie B incompatible avec le taux standard S dans la même facture : https://docs.peppol.eu/poacc/billing/3.0/rules/ubl-tc434/BR-B-02/
@@ -1314,6 +1323,73 @@ La correction éventuelle doit être conçue de façon à préserver le principe
 
 
 
+
+### 11.12.1 Règles VAT par catégorie : taux, bases, montants et contexte
+
+Les règles par catégorie ne se limitent pas à la présence d'un motif. Elles vérifient également :
+- que la catégorie utilisée sur les lignes / allowances / charges apparaît dans le breakdown ;
+- que les taux sont strictement positifs, égaux à zéro ou absents selon la catégorie ;
+- que la base BT-116 correspond à la somme des lignes et des remises/majorations de cette catégorie et de ce taux ;
+- que la taxe BT-117 est nulle ou correspond à la base × taux ;
+- que certains identifiants de vendeur/acheteur sont présents ou interdits ;
+- que certains groupes ne peuvent pas coexister.
+
+#### Synthèse des règles à traiter
+
+| Catégorie | Règles représentatives | Exigence principale | Couverture PHP actuelle |
+|---|---|---|---|
+| S — Standard rate | BR-S-01 à BR-S-10 | Breakdown S présent ; identifiant TVA vendeur requis selon les cas ; taux ligne / allowance / charge > 0 ; base et taxe cohérentes ; aucun BT-120 / BT-121 | Pas de vérification transversale du breakdown / base par catégorie dans validate() ; InvoiceLine et AllowanceCharge n'imposent pas rate > 0 ; VatBreakdown n'interdit pas les motifs |
+| Z — Zero rated | BR-Z-01 à BR-Z-10 | Breakdown Z présent ; identifiant vendeur requis selon les cas ; taux ligne / allowance / charge = 0 ; base cohérente ; taxe = 0 ; aucun BT-120 / BT-121 | Pas de règle de taux = 0 sur ligne / allowance / charge ; pas de règle de base ; VatBreakdown accepte un taux ou montant TVA cohérent non nul et n'interdit pas les motifs |
+| E — Exempt from VAT | BR-E-01 à BR-E-10 | Breakdown E ; exigences d'identification ; taux ligne / allowance / charge = 0 ; base cohérente ; taxe = 0 ; BT-120 ou BT-121 requis | Modèle exige BT-121 uniquement ; taux non nul non interdit sur ligne / allowance / charge / ventilation ; base non vérifiée par catégorie |
+| AE — Reverse charge | BR-AE-01 à BR-AE-10 | Breakdown AE ; Seller / Buyer identifiers requis selon les cas ; taux ligne / allowance / charge = 0 ; base cohérente ; taxe = 0 ; texte ou code signifiant reverse charge | Modèle exige BT-121 uniquement ; aucune validation des identifiants Seller/Buyer contextuels ; taux non nul possible |
+| K — Intra-community supply | BR-IC-01 à BR-IC-12 | Breakdown K ; identifiants Seller et Buyer ; taux = 0 ; base cohérente ; taxe = 0 ; motif intra-communautaire ; BT-72 ou BG-14 présent ; BT-80 / pays de livraison présent | Modèle exige BT-121 uniquement ; pas de vérification contextuelle des IDs, date / période ou pays de livraison ; le groupe DeliveryLocation / BT-80 n'est pas modélisé |
+| G — Export outside EU | BR-G-01 à BR-G-10 | Breakdown G ; Seller VAT ID ou tax representative ; taux = 0 ; base cohérente ; taxe = 0 ; motif export | Modèle exige BT-121 uniquement ; pas de contrôle du tax representative ni des IDs requis ; taux non nul possible |
+| O — Not subject to VAT | BR-O-01 à BR-O-14 | Breakdown O unique et exclusif ; taux absent sur ligne / allowance / charge ; taxe = 0 ; motif requis ; pas de certains identifiants TVA vendeur/acheteur ; aucun autre type de catégorie dans la facture | Aucun contrôle de ces contraintes croisées ; l'exporteur émet toujours Percent sur ligne et allowance / charge, ce qui contredit BR-O-05/06/07 ; un breakdown O peut coexister avec d'autres catégories dans le modèle |
+| L — IGIC | BR-AF-10 | Aucun texte ni code d'exonération BT-120 / BT-121 | VatBreakdown ne rejette pas les motifs présents pour L |
+| M — IPSI | BR-AG-10 | Aucun texte ni code d'exonération BT-120 / BT-121 | VatBreakdown ne rejette pas les motifs présents pour M |
+| B — Split payment | BR-CL-17, BR-B-01, BR-B-02 | Code B accepté par BR-CL-17, mais facture domestique italienne uniquement et aucun mélange avec catégorie S | B rejeté par VAT_CATEGORIES ; les deux règles contextuelles ne sont pas implémentées |
+
+Cette table est un résumé des règles les plus structurantes, pas la liste exhaustive des règles par catégorie. Les règles exactes et leurs conditions doivent rester dans le registre final.
+
+#### Défaut d'export vérifié pour la catégorie O
+
+Le code courant de src/Formats/XmlExporter.php émet systématiquement cbc:Percent dans trois contextes :
+- addInvoiceLines() : cac:Item/cac:ClassifiedTaxCategory/cbc:Percent ;
+- addAllowanceCharges() : cac:AllowanceCharge/cac:TaxCategory/cbc:Percent ;
+- addInvoiceLines() pour chaque allowance / charge de ligne : cac:InvoiceLine/cac:AllowanceCharge/cac:TaxCategory/cbc:Percent.
+
+Or, BR-O-05, BR-O-06 et BR-O-07 exigent explicitement l'absence de Percent dans ces trois contextes lorsque la catégorie est O. La valeur 0.00 ne suffit pas : l'élément doit être absent.
+
+Le modèle stocke vatRate comme float non nullable dans InvoiceLine et AllowanceCharge. Il ne distingue donc pas naturellement un taux égal à zéro d'un élément de taux absent. L'exporteur devra conditionner l'émission de Percent à la catégorie (au minimum O), ou le modèle devra représenter plus explicitement la présence du BT. Ce point doit être couvert par des tests XPath négatifs avant toute correction.
+
+Le TaxSubtotal de catégorie O doit aussi être vérifié contre BR-O-08 / BR-O-09 / BR-O-10 et les règles de cardinalité exclusives BR-O-11 à BR-O-14. Ne pas extrapoler BR-O-05/06/07 à cac:TaxSubtotal sans règle explicite.
+
+#### Calculer les valeurs ne remplace pas leur validation
+
+calculateTotals() construit les ventilations et leurs valeurs à partir du modèle. La méthode validate() vérifie ensuite chaque VatBreakdown individuellement, mais ne reconstitue pas les sommes par catégorie / taux pour vérifier les règles BR-S-08, BR-Z-08, BR-E-08, BR-AE-08, BR-IC-08 et BR-G-08.
+
+checkImportedTotals() compare certains breakdowns XML aux valeurs calculées pendant l'import lenient. Ce mécanisme de warning n'est pas une validation complète de l'objet actif :
+- il ne remplace pas les contrôles d'exclusivité O-11 à O-14 ;
+- il ne vérifie pas toutes les obligations d'identifiants Seller/Buyer ;
+- il ne vérifie pas les taux absents / nuls / strictement positifs par catégorie ;
+- le recalcul peut échouer ou être partiel, et le mode lenient doit conserver les valeurs XML déclarées.
+
+#### Cas de test à ajouter plus tard
+
+- Catégorie O sur une ligne : vérifier que l'XML exporté n'a pas Item/ClassifiedTaxCategory/Percent.
+- Catégorie O sur une remise / majoration document : vérifier l'absence de TaxCategory/Percent.
+- Catégorie O sur une remise / majoration de ligne : vérifier l'absence de TaxCategory/Percent.
+- Catégorie O avec BT-120 ou BT-121 absent / présent ; motif requis dans le breakdown.
+- Catégorie O avec un deuxième breakdown ou une ligne / allowance / charge non-O : l'export ou validate() doit détecter BR-O-11 à BR-O-14.
+- Catégories S, Z, E, AE, K, G avec taux positif / nul selon la règle exacte, sur ligne, allowance et charge.
+- Catégories E, AE, K, G, O avec motif code seul, texte seul, les deux, aucun.
+- Catégories S, Z, L, M avec BT-120 / BT-121 présents (doivent être rejetés).
+- Catégorie B dans facture italienne avec uniquement B, puis B + S, et pays non-IT.
+- Catégorie K sans BT-72 / BG-14, puis sans BT-80.
+- Catégories AE / G / K avec identifiants Seller/Buyer manquants.
+- Import lenient : conserver les valeurs déclarées même si les règles de catégorie échouent, puis signaler les anomalies.
+
+
 ### 11.13 Audit initial des listes de codes et des champs normalisés
 
 **Statut : première comparaison statique effectuée ; ce n'est pas encore une comparaison exhaustive de chaque clé.**
@@ -1432,7 +1508,7 @@ Il faut ajouter des tests de round-trip couvrant BaseQuantity différent de 1 et
 | 3 — Import XML | Première passe des groupes racine et sous-groupes Party / Payment / InvoiceLine effectuée | Compléter Tax, LegalMonetaryTotal, documents joints et chaque attribut ; ajouter tests pour les occurrences répétables |
 | 4 — Export XML | Première passe des groupes racine et sous-groupes Party / Payment / InvoiceLine effectuée | Compléter Tax, LegalMonetaryTotal, documents joints et vérifier ordre / cardinalités / attributs |
 | 5 — Validation des valeurs | Matrice des listes ajoutée en 11.13 ; écarts démontrés pour ISO4217, UNCL4461, EAS, UNCL1001, MIME et unités ; exception TVA B absente du modèle malgré BR-CL-17 / BR-B-01 / BR-B-02 | Finaliser les diffs versionnés et compléter les contrôles contextuels / checksums |
-| 6 — Règles EN 16931 / Peppol / UBL.BE | Matrice des règles de calcul, référence acheteur, endpoint, VAT breakdown, périodes, allowances/charges et identifiant Seller détaillée en 11.11 / 11.11.1 | Compléter les règles restantes, vérifier les identifiants de règle et couvrir les règles spécifiques de catégorie TVA / pays |
+| 6 — Règles EN 16931 / Peppol / UBL.BE | Matrices des règles de calcul, périodes, allowances/charges, Seller et catégories TVA (S/Z/E/AE/K/G/O/L/M/B) ajoutées en 11.11 à 11.12.1 | Compléter les règles restantes, vérifier les identifiants de règle et couvrir les règles spécifiques de catégorie TVA / pays |
 | 7 — XSD / Schematron / PHP | Première vérification du dépôt effectuée : pas de validateur XSD/Schematron actif confirmé ; seuls validate() PHP et des tests XPath sont présents | Décider de l'architecture et du référentiel d'artefacts ; éventuellement vérifier l'historique Git |
 | 8 — Plan d'implémentation | Non commencé | Attendre la fin de l'audit |
 
