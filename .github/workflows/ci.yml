@@ -46,8 +46,7 @@ jobs:
 
       # 5. Vérification du code (si PHPStan est configuré)
       - name: Static analysis (PHPStan)
-        run: vendor/bin/phpstan analyse src --level=5
-        continue-on-error: true   # Ne bloque pas le CI tant que PHPStan n'est pas configuré
+        run: vendor/bin/phpstan analyse src --level=8
 
       # 6. Tests unitaires uniquement (rapides, sans dépendances)
       - name: Unit tests
