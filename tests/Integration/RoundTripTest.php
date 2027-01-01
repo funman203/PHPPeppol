@@ -490,6 +490,62 @@ class RoundTripTest extends TestCase
         $this->assertSame([], $textOnlyVat->validate());
     }
 
+
+    public function testImportLenientDetectsAllowanceAndChargeTotalMismatchIndependently(): void
+    {
+        $original = new \PeppolInvoice('INV-ALLOWANCE-CHARGE-TOTALS-001', '2025-03-15');
+        $original->setDueDate('2025-04-15');
+        $original->setSeller($this->makeParty('Vendeur SA', 'BE0123456789'));
+        $original->setBuyer($this->makeParty('Acheteur SPRL', 'BE0987654321'));
+        $original->addInvoiceLine(new InvoiceLine('1', 'Prestation', 1.0, 'C62', 100.00, 'S', 21.0));
+        $original->addAllowanceCharge(AllowanceCharge::createAllowance(10.00, 'S', 21.0));
+        $original->addAllowanceCharge(AllowanceCharge::createCharge(5.00, 'S', 21.0));
+        $original->calculateTotals();
+
+        $xml = (new XmlExporter($original))->toUbl21();
+        $dom = new \DOMDocument();
+        $this->assertTrue($dom->loadXML($xml));
+
+        $xpath = new \DOMXPath($dom);
+        $xpath->registerNamespace('ubl', 'urn:oasis:names:specification:ubl:schema:xsd:Invoice-2');
+        $xpath->registerNamespace('cac', 'urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2');
+        $xpath->registerNamespace('cbc', 'urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2');
+
+        // Les deux montants déclarés sont modifiés en sens opposé :
+        // le montant HT reste identique, mais BT-107 et BT-108 sont faux.
+        $allowanceTotal = $xpath->query(
+            '/ubl:Invoice/cac:LegalMonetaryTotal/cbc:AllowanceTotalAmount'
+        )->item(0);
+        $chargeTotal = $xpath->query(
+            '/ubl:Invoice/cac:LegalMonetaryTotal/cbc:ChargeTotalAmount'
+        )->item(0);
+        $this->assertNotNull($allowanceTotal);
+        $this->assertNotNull($chargeTotal);
+        $allowanceTotal->nodeValue = '8.00';
+        $chargeTotal->nodeValue = '7.00';
+
+        try {
+            \PeppolInvoice::fromXml($dom->saveXML(), strict: false);
+            $this->fail('Les totaux BT-107 et BT-108 incohérents doivent déclencher ImportWarningException.');
+        } catch (\Peppol\Exceptions\ImportWarningException $e) {
+            $imported = $e->getInvoice();
+
+            $this->assertArrayHasKey('allowanceTotal', $e->getWarnings());
+            $this->assertArrayHasKey('chargeTotal', $e->getWarnings());
+            $this->assertArrayNotHasKey('taxExclusive', $e->getWarnings());
+            $this->assertArrayNotHasKey('taxInclusive', $e->getWarnings());
+            $this->assertArrayNotHasKey('payable', $e->getWarnings());
+
+            // Les valeurs déclarées sont restaurées, même si les détails BG-20/BG-21
+            // indiquent respectivement 10 EUR et 5 EUR.
+            $this->assertEqualsWithDelta(8.00, $imported->getSumOfAllowances(), 0.001);
+            $this->assertEqualsWithDelta(7.00, $imported->getSumOfCharges(), 0.001);
+            $this->assertEqualsWithDelta(95.00, $imported->getTaxExclusiveAmount(), 0.001);
+            $this->assertEqualsWithDelta(8.00, $imported->getImportedTotals()['allowanceTotal'], 0.001);
+            $this->assertEqualsWithDelta(7.00, $imported->getImportedTotals()['chargeTotal'], 0.001);
+        }
+    }
+
     public function testImportLenientPreserveDeclaredVatBreakdownWhenInconsistent(): void
     {
         $original = new \PeppolInvoice('INV-VAT-IMPORT-001', '2025-03-15');
