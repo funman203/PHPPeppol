@@ -31,7 +31,7 @@ $invoice->setSellerFromData(
     countryCode: 'BE',
     companyId: '0477.472.701',
     email: 'facturation@acme.be',
-    electronicAddressScheme: '0106', // KBO-BCE Belgique
+    electronicAddressScheme: '0208', // KBO-BCE Belgique
     electronicAddress: '0477472701'
 );
 

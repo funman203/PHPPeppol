@@ -1044,7 +1044,7 @@ class XmlExporter
         if (preg_match('/^(-?)(\d+)(?:\.(\d+))?[eE]([+-]?\d+)$/', $formatted, $matches) === 1) {
             $sign = $matches[1];
             $integerPart = $matches[2];
-            $fractionPart = $matches[3] ?? '';
+            $fractionPart = $matches[3];
             $digits = $integerPart . $fractionPart;
             $decimalPosition = strlen($integerPart) + (int) $matches[4];
 
