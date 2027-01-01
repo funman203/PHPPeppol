@@ -21,7 +21,7 @@ require_once __DIR__ . '/../vendor/autoload.php';
 use Peppol\Models\AttachedDocument;
 use Peppol\Models\PaymentInfo;
 
-echo "=== CRÉATION D'UNE NOTE DE CRÉDIT ===\\n\\n";
+echo "=== CRÉATION D'UNE NOTE DE CRÉDIT ===\n\n";
 
 // ========== CRÉATION DE L'AVOIR ==========
 
@@ -136,14 +136,14 @@ $creditNote->calculateTotals();
 $errors = $creditNote->getValidationErrors();
 
 if (!empty($errors)) {
-    echo "❌ Note de crédit invalide :\\n";
+    echo "❌ Note de crédit invalide :\n";
     foreach ($errors as $error) {
-        echo " - {$error}\\n";
+        echo " - {$error}\n";
     }
     exit(1);
 }
 
-echo "✅ Note de crédit valide\\n\\n";
+echo "✅ Note de crédit valide\n\n";
 $creditNote->display();
 
 // ========== EXPORT XML UBL ==========
@@ -158,7 +158,7 @@ if (!$creditNote->saveXml($xmlPath)) {
     throw new RuntimeException("Impossible d'enregistrer le XML : {$xmlPath}");
 }
 
-echo "\\nXML UBL exporté : {$xmlPath}\\n";
+echo "\nXML UBL exporté : {$xmlPath}\n";
 
 // ========== DIFFÉRENCES DANS LE XML ==========
 
@@ -171,11 +171,11 @@ echo "\\nXML UBL exporté : {$xmlPath}\\n";
 //   <cac:CreditNoteLine>             au lieu de InvoiceLine
 //   <cbc:CreditedQuantity>           au lieu de InvoicedQuantity
 
-echo "\\nType de document : " . $creditNote->getInvoiceTypeCode() . " (381 = avoir)\\n";
+echo "\nType de document : " . $creditNote->getInvoiceTypeCode() . " (381 = avoir)\n";
 echo "Référence de la facture d'origine : "
-    . $creditNote->getPrecedingInvoiceNumber() . "\\n";
+    . $creditNote->getPrecedingInvoiceNumber() . "\n";
 echo sprintf(
-    "Montant TTC crédité : %.2f %s\\n",
+    "Montant TTC crédité : %.2f %s\n",
     $creditNote->getTaxInclusiveAmount(),
     $creditNote->getDocumentCurrencyCode()
 );
@@ -186,5 +186,5 @@ echo sprintf(
 // PeppolCreditNote::fromXml() force également explicitement la classe cible.
 $importedCreditNote = PeppolCreditNote::fromXml($xmlPath);
 
-echo "\\nAvoir réimporté : " . $importedCreditNote->getInvoiceNumber() . "\\n";
-echo "Facture d'origine : " . $importedCreditNote->getPrecedingInvoiceNumber() . "\\n";
+echo "\nAvoir réimporté : " . $importedCreditNote->getInvoiceNumber() . "\n";
+echo "Facture d'origine : " . $importedCreditNote->getPrecedingInvoiceNumber() . "\n";
