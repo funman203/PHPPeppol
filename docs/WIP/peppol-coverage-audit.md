@@ -497,6 +497,26 @@ Règles de calcul à examiner ensemble :
 
 La liste ci-dessus n'est pas le catalogue complet des règles. Utiliser la table officielle de la version cible pendant l'étape 6.
 
+
+#### Autres règles métier à vérifier contre la validation PHP
+
+Les contrôles suivants sont des candidats prioritaires, car la règle officielle est simple à exprimer et le code PHP actuel ne semble pas la contrôler :
+
+- **PEPPOL-EN16931-R003** : BT-10 Buyer reference ou BT-13 Purchase order reference doit être présent. Les deux propriétés sont optionnelles et InvoiceBase::validate() ne vérifie pas qu'au moins une existe.
+- **PEPPOL-EN16931-R010 / R020** : adresse électronique Buyer BT-49 et Seller BT-34 obligatoires. Party::validate() possède un paramètre requireElectronicAddress, mais InvoiceBase::validate() l'appelle sans argument (false).
+- **BR-CO-25** : si BT-115 est positif, BT-9 ou BT-20 doit être fourni. Aucune vérification correspondante n'apparaît dans InvoiceBase::validate().
+- **BR-CO-26** : au moins l'un des identifiants Seller BT-29, BT-30 ou BT-31 doit être fourni. L'objet Party possède companyId / vatId, mais cette condition transversale n'est pas vérifiée par InvoiceBase::validate().
+- **BR-CO-18** : une facture doit contenir au moins une ventilation TVA BG-23. InvoiceBase::validate() valide les ventilations présentes mais ne vérifie pas explicitement que la collection est non vide.
+- **BR-CO-19 / BR-CO-20** : si une période de facture ou de ligne est utilisée, au moins une date de début ou de fin doit être fournie. Vérifier les setters actuels et ajouter des tests d'objet/XML.
+- **BR-CO-21 / BR-CO-22** : les remises/majorations document doivent comporter une raison ou un code raison. AllowanceCharge::validate() ne contrôle pas cette présence.
+- **BR-CO-23 / BR-CO-24** : les remises/majorations de ligne doivent comporter une raison ou un code raison. InvoiceLine::validate() ne valide pas récursivement lineAllowanceCharges, et AllowanceCharge::validate() ne contrôle pas la présence d'une raison.
+- **BR-DEC-xx** : les montants concernés doivent respecter le maximum de deux décimales. Certains constructeurs arrondissent les montants ; il faut vérifier l'ensemble des champs, notamment les montants importés et ceux restaurés du XML.
+
+Les règles PEPPOL-EN16931-R001 / R004 méritent aussi un contrôle :
+- R001 exige le Business process BT-23 (ProfileID) ;
+- R004 vérifie le format et le préfixe du Specification identifier BT-24 (CustomizationID).
+Ces valeurs sont configurées par XmlExporter, mais ne sont pas conservées dans InvoiceBase à l'import et ne sont pas validées comme telles par le modèle.
+
 ### 6.5 État réel de la validation XSD / Schematron : première vérification effectuée
 
 **Statut : aucun validateur XSD / Schematron opérationnel confirmé dans le dépôt courant.**
@@ -599,6 +619,15 @@ La liste de modèles est une liste de départ, à compléter avec les classes ef
 ---
 
 ## 9. Références
+- Règles globales de calcul EN 16931 (BR-CO-10 à BR-CO-26) : https://docs.peppol.eu/poacc/billing/3.0/2026-Q4/rules/ubl-tc434/
+- PEPPOL-EN16931-R003 — buyer reference ou purchase order obligatoire : https://docs.peppol.eu/poacc/billing/3.0/2026-Q4/rules/ubl-peppol/PEPPOL-EN16931-R003/
+- PEPPOL-EN16931-R010 / R020 — endpoints électroniques Buyer / Seller : https://docs.peppol.eu/poacc/billing/3.0/2026-Q4/rules/ubl-peppol/
+- BR-CO-13 — formule du total HT : https://docs.peppol.eu/poacc/billing/3.0/rules/ubl-tc434/BR-CO-13/
+- BR-CO-17 — montant TVA par ventilation : https://docs.peppol.eu/poacc/billing/3.0/2026-Q4/rules/ubl-tc434/BR-CO-17/
+- BR-CO-23 / BR-CO-24 — raisons des remises et majorations de ligne : https://docs.peppol.eu/poacc/billing/3.0/2026-Q4/rules/ubl-tc434/BR-CO-23/
+- PEPPOL-EN16931-R003 — buyer reference ou commande : https://docs.peppol.eu/poacc/billing/3.0/2026-Q4/rules/ubl-peppol/PEPPOL-EN16931-R003/
+- BR-CO-25 — date d'échéance ou conditions de paiement : https://docs.peppol.eu/poacc/billing/3.0/2023-Q4/rules/ubl-tc434/BR-CO-25/
+- BR-CO-26 — identifiant vendeur requis : https://docs.peppol.eu/poacc/billing/3.0/rules/ubl-tc434/BR-CO-26/
 - Détails du groupe Seller Party : https://docs.peppol.eu/poacc/billing/3.0/2026-Q4/syntax/ubl-invoice/cac-AccountingSupplierParty/cac-Party/
 - Détails du groupe Buyer Party : https://docs.peppol.eu/poacc/billing/3.0/2026-Q4/syntax/ubl-invoice/cac-AccountingCustomerParty/cac-Party/
 - Adresse postale Seller : https://docs.peppol.eu/poacc/billing/3.0/2026-Q4/syntax/ubl-invoice/cac-AccountingSupplierParty/cac-Party/cac-PostalAddress/
@@ -1059,6 +1088,65 @@ Règles officielles importantes pour les BG-27 / BG-28 :
 - la même structure UBL cac:AllowanceCharge représente BG-27 lorsque ChargeIndicator=false et BG-28 lorsque ChargeIndicator=true.
 
 
+
+### 11.11 Inventaire initial des validations PHP par rapport aux règles
+
+Cette section distingue quatre comportements qui ne doivent pas être confondus :
+
+- **Calcul** : le code produit une valeur à partir des autres champs.
+- **Validation d'objet** : le code vérifie qu'une valeur déjà présente respecte une condition.
+- **Comparaison d'import** : le mode lenient compare les valeurs XML déclarées avec un calcul de référence et produit des warnings.
+- **Validation normative complète** : le contrôle reproduit effectivement la règle officielle, dans son contexte, avec des tests démontrant le résultat.
+
+| Sujet | Contrôle PHP observé | Règles à comparer | Évaluation initiale |
+|---|---|---|---|
+| BT-1 / BT-2 / BT-3 / BT-5 | Numéro non vide, date valide, code type et devise recherchés dans des listes locales | BR-01 à BR-05 ; F001 pour les dates ; listes de codes applicables | Contrôles présents mais identifiants BR commentés décalés ; exhaustivité et version des listes à vérifier |
+| BT-27 / BT-44 Seller / Buyer name | Party::validate() exige Party.name non vide | BR-06 / BR-07 | Présence du nom vérifiée dans la représentation actuelle, mais le mapping PartyName / RegistrationName reste incomplet |
+| BG-5 / BG-8 adresse postale | Address::validate() exige rue, ville, code postal et vérifie deux lettres pour le pays | BR-08 à BR-11, BR-09 / BR-11 country code | Contrôle plus strict que la cardinalité des composants du tree ; pas de validation d'appartenance ISO 3166-1 |
+| BT-34 / BT-49 adresse électronique | ElectronicAddress vérifie schemeID dans une liste et identifiant non vide ; Party.validate() peut exiger l'adresse avec un argument | PEPPOL-EN16931-R010 / R020 et règles SchemeID | Validation présente au niveau objet, mais InvoiceBase ne demande pas requireElectronicAddress=true |
+| BT-29 / BT-30 / BT-31 identifiants Seller | companyId / vatId peuvent être présents et leur format partiellement contrôlé | BR-CO-26, BR-CL-11, règles nationales d'identification | Absence de règle transversale « au moins un identifiant vendeur » ; pas de schemeID conservé/validé pour tous les identifiants |
+| BT-10 / BT-13 référence acheteur ou commande | Champs indépendants, tous deux optionnels | PEPPOL-EN16931-R003 | La condition « au moins l'un des deux » n'est pas validée |
+| BT-9 / BT-20 échéance / conditions | Date d'échéance vérifiée si elle est définie ; conditions de paiement champ texte | BR-CO-25 | Pas de contrôle lié au montant dû positif ; BT-20 est en outre perdu dans certains imports sans IBAN (cf. section 11.6) |
+| BG-20 / BG-21 AllowanceCharge document | AllowanceCharge::validate() contrôle montant non négatif, catégorie, présence de base si pourcentage et cohérence base × taux | BR-CO-21 / BR-CO-22, BR-CO-33 à BR-CO-40, règles décimales | Contrôles métier partiels ; raison ou code raison obligatoire non vérifié |
+| BG-27 / BG-28 AllowanceCharge ligne | InvoiceLine contient une collection, mais InvoiceLine::validate() ne l'inspecte pas | BR-CO-23 / BR-CO-24, BR-41 à BR-44 | Les raisons obligatoires ne sont pas vérifiées ; validation récursive manquante |
+| BG-23 TaxSubtotal | VatBreakdown::validate() vérifie motif requis selon certaines catégories, montants non négatifs et relation taxable × taux | BR-45 à BR-48 ; BR-CO-17 ; BR-CO-18 | Contrôle présent mais tolérance d'écart de 0,02 ; doit être comparé exactement aux règles d'arrondi officielles |
+| BT-110 / BT-112 / BT-115 totaux | calculateTotals() calcule TVA globale, TTC et payable ; validate() ne vérifie que taxExclusiveAmount != 0 quand des lignes existent | BR-CO-14 / BR-CO-15 / BR-CO-16 | Les calculs existent, mais validate() ne vérifie pas ces formules sur les valeurs actives |
+| BT-109 total HT | calculateTotals() applique somme lignes - remises + majorations ; validate() utilise le code BR-CO-13 pour un simple test sentinelle | BR-CO-10 à BR-CO-13 | Le calcul est présent ; la validation normative de la formule ne l'est pas |
+| Totaux lors de l'import lenient | checkImportedTotals() compare plusieurs totaux XML globaux et ventilations aux résultats recalculés | BR-CO-10 à BR-CO-17 selon les champs chargés | Mécanisme de warning utile mais différent d'une validation Schematron ; certains champs (BT-107 / 108, BT-114) ne sont pas chargés individuellement |
+| Codes normalisés | validateKeyExists()/validateInList() utilisent InvoiceConstants | Listes de codes du profil 3.0.22-hotfix | Chaque liste doit être comparée à sa source et à sa version ; appartenance à une liste ne prouve pas la cohérence contextuelle |
+
+#### Formules de totaux : calcul vs validation
+
+calculateTotals() applique actuellement :
+- BT-106 = somme des montants nets des lignes ;
+- BT-109 = BT-106 - BT-107 + BT-108 ;
+- BT-117 calculé par ventilation depuis BT-116 × BT-119 / 100, avec arrondi à deux décimales ;
+- BT-110 = somme des montants de TVA des ventilations calculées ;
+- BT-112 = BT-109 + BT-110 ;
+- BT-115 = BT-112 - BT-113.
+
+Mais :
+- InvoiceBase::validate() n'effectue pas de contrôle arithmétique complet de ces relations ; il rejette uniquement le cas où taxExclusiveAmount vaut 0 avec des lignes.
+- BR-CO-16 prévoit également BT-114 (Payable rounding amount), qui n'est pas modélisé et n'est pas intégré dans calculateTotals().
+- checkImportedTotals() vérifie certains montants globaux en lenient, mais ce contrôle n'est pas utilisé comme validateur strict et n'est pas un remplacement de Schematron.
+- checkImportedTotals() regroupe ses bases dans vatByRate par catégorie + taux, tandis que calculateTotals() sépare les ventilations par catégorie + taux + motif d'exonération. Pour plusieurs motifs d'exonération à même catégorie / taux, l'arrondi au niveau des groupes peut différer. Ajouter un test de non-régression avec des montants fractionnaires et plusieurs VATEX avant de décider s'il faut harmoniser les deux chemins.
+- La comparaison lenient ne charge pas séparément BT-107 et BT-108 déclarés ; elle compare surtout les montants globaux résultants.
+
+#### Règles à considérer pour une implémentation PHP prioritaire
+
+Une fois les mappings confirmés, les premiers contrôles PHP candidats sont :
+1. Référence acheteur ou commande présente (PEPPOL-EN16931-R003).
+2. EndpointID vendeur et acheteur requis, avec schemeID valide (PEPPOL-EN16931-R010 / R020 et règles SchemeID).
+3. Au moins un identifiant vendeur (BR-CO-26), avec validation du schemeID lorsqu'il existe.
+4. BT-9 ou BT-20 présent si BT-115 > 0 (BR-CO-25).
+5. Raison ou code raison sur chaque AllowanceCharge document et ligne (BR-CO-21 à BR-CO-24).
+6. Vérification des relations des totaux actifs, incluant BT-114 lorsque ce champ sera modélisé.
+7. Mutual exclusion BT-7 / BT-8, ainsi que code list UNCL2005 du BT-8.
+8. Validation de schemeID et des codes/listes à partir de référentiels versionnés et complets.
+
+Ces candidats doivent être testés séparément des validations de confort déjà présentes. Il faudra également décider quelles règles nationales ou dépendantes du pays sont implémentées en PHP et lesquelles restent dans le Schematron officiel.
+
+
 ## 12. Observations précises sur l'importateur / exportateur
 
 ### 12.1 Répétitions : getXPathValue ne récupère que la première occurrence
@@ -1122,7 +1210,7 @@ Il faut ajouter des tests de round-trip couvrant BaseQuantity différent de 1 et
 | 3 — Import XML | Première passe des groupes principaux | Compléter élément par élément, vérifier tous les chemins et cas multi-occurrences |
 | 4 — Export XML | Première passe des éléments générés | Compléter élément par élément et tester ordre / cardinalités / attributs |
 | 5 — Validation des valeurs | Non commencé en profondeur | Auditer les listes et validations existantes champ par champ |
-| 6 — Règles EN 16931 / Peppol / UBL.BE | Premiers écarts BR identifiés | Construire le registre des règles avec source et tests |
+| 6 — Règles EN 16931 / Peppol / UBL.BE | Première matrice des règles et écarts de validate() ajoutée en section 11.11 | Compléter BR / PEPPOL et relier chaque règle à des tests positifs / négatifs |
 | 7 — XSD / Schematron / PHP | Première vérification du dépôt effectuée : pas de validateur XSD/Schematron actif confirmé ; seuls validate() PHP et des tests XPath sont présents | Décider de l'architecture et du référentiel d'artefacts ; éventuellement vérifier l'historique Git |
 | 8 — Plan d'implémentation | Non commencé | Attendre la fin de l'audit |
 
