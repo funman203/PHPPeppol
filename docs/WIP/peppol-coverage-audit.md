@@ -1687,3 +1687,40 @@ La prochaine session doit poursuivre l'audit documentaire sans modifier le code.
 2. Confirmer les observations des sections 11.6–11.15 par références de code et tests existants ; vérifier en particulier les mappings des règles BR-DEC, les chemins d'import de tous les attributs numériques, les éléments UBL connus mais non conservés et les totaux BT-107 / BT-108 non comparés.
 3. Compléter les matrices d'import/export des groupes restants et vérifier les écarts de cardinalité : BillingReference, PaymentMeans, TaxTotal / BT-6 / BT-111, PartyIdentification, PartyTaxScheme, CommodityClassification, AdditionalItemProperty et AdditionalDocumentReference.
 4. Après le mapping détaillé, construire une checklist de validations de référence, en distinguant règles couvertes par PHP, règles couvertes seulement par Schematron (actuellement absent du dépôt), validations partielles et absences. Ne pas implémenter les corrections tant que l'audit et la revue des impacts sur le mode lenient ne sont pas terminés.
+
+
+---
+
+## 14. Mise à jour après intégration des PR #7 à #12 (2027-01-01)
+
+Les observations historiques des sections précédentes sont conservées pour retracer l'audit initial. Les points ci-dessous les remplacent lorsqu'ils décrivent un défaut désormais corrigé.
+
+| Sujet | État actuel dans le code intégré à `main` | Conséquence pour la suite |
+|---|---|---|
+| BT-20 — PaymentTerms/Note | Corrigé dans PR #7 : chargé avant toute recherche d'IBAN et conservé dans `InvoiceBase.paymentTerms`. | Ne plus considérer l'absence d'IBAN comme une cause de perte de BT-20. |
+| BT-120 — TaxExemptionReason | Corrigé dans PR #8 : `VatBreakdown.exemptionReasonText` conserve le texte source indépendamment du code BT-121 ; import strict et lenient ; export prioritaire du texte conservé ; BT-120 seul accepté dans les cas prévus. | Les anciens constats de perte du texte BT-120 sont historiques. |
+| BT-107 / BT-108 — totaux remises/majorations | Corrigé dans PR #9 : import explicite des deux valeurs déclarées en mode lenient, comparaison indépendante et restauration des montants déclarés si incohérents. | Les anciennes lignes disant que ces montants ne sont pas chargés/comparés sont obsolètes. |
+| BG-24 — références documentaires externes | Corrigé dans PR #10 : modèle `ExternalDocumentReference`, conservation de l'ID, de l'URI, du type et de la description ; aucun téléchargement ; import/export et rendu HTML. | Le cas ExternalReference/URI n'est plus absent. La référence externe est distincte d'une pièce jointe binaire. |
+| BT-20 / précision décimale | PR #7 corrige le formatage export des prix unitaires, pourcentages et quantités afin de ne pas les tronquer artificiellement à deux décimales ; les Amount restent à deux décimales. Les limites du stockage en float et l'arrondi de certains constructeurs de montants demeurent. | Se reporter à `docs/WIP/decimal-precision-and-rounding.md` ; ne pas présenter la correction comme une prise en charge de décimales arbitraires exactes. |
+| PHPStan | PR #11 rend PHPStan niveau 8 bloquant dans les deux workflows ; PR #12 met PHPStan à 2.4.x avec Bleeding Edge, sans relâcher le niveau ni les contrôles CI. | La migration PHPStan est terminée ; PR #12 est fusionnée. |
+
+### 14.1 État confirmé des groupes restant à auditer
+
+La lecture du code de `main` confirme que plusieurs écarts de cardinalité relevés dans l'audit initial subsistent :
+
+- **BG-3 BillingReference** : `InvoiceBase` expose toujours une seule référence précédente (`precedingInvoiceNumber` / `precedingInvoiceDate`) ; `loadBasicData()` lit une occurrence via `getXPathValue()`, et l'exporteur émet une seule occurrence.
+- **BG-16 PaymentMeans** : `InvoiceBase` expose un seul `PaymentInfo`. L'import charge BT-20 indépendamment, mais ne représente un `PaymentMeans` que lorsqu'un IBAN est trouvé ; l'export n'émet le bloc que si `PaymentInfo` et IBAN sont présents. Les moyens multiples et les cas carte/mandat restent hors modèle.
+- **PartyIdentification / PartyTaxScheme** : `Party` ne possède pas de collection d'identifiants ni de collection de régimes fiscaux. L'export construit au plus un `PartyIdentification` depuis `companyId` et un `PartyTaxScheme` depuis `vatId`. Les attributs `schemeID` ne sont pas conservés pour ces identifiants.
+- **CommodityClassification** : `InvoiceLine` ne possède qu'un seul code et un seul `listID` ; l'import prend le premier `ItemClassificationCode`, l'export n'en émet qu'un. `listVersionID` n'est pas conservé.
+- **AdditionalItemProperty** : aucune propriété dédiée ni chemin d'import/export n'a été repéré dans `InvoiceLine` / `XmlImporter` / `XmlExporter`.
+
+Ces écarts sont des constats de couverture, pas des demandes automatiques de développement. Ils doivent être rapprochés d'exemples réels de factures entrantes et des usages belges avant de décider d'une évolution.
+
+### 14.2 Priorité de poursuite
+
+1. Vérifier précisément le comportement d'import/export des attributs `currencyID`, `unitCode`, `schemeID`, `mimeCode` : lesquels sont ignorés, remplacés par défaut ou validés, et dans quels chemins strict / lenient.
+2. Terminer l'analyse des groupes de cardinalité déjà identifiés : `BillingReference`, `PaymentMeans`, `PartyIdentification`, `PartyTaxScheme`, `CommodityClassification`, `AdditionalItemProperty`.
+3. Distinguer les pertes silencieuses des données qui déclenchent déjà une anomalie en mode lenient ; ne pas modifier le contrat strict/lenient sans tests dédiés.
+4. Garder les limitations BT-6 / BT-111 (devise comptable TVA) documentées comme non prises en charge ; le cas reste rare pour les factures émises par l'utilisateur, mais peut être rencontré à l'import.
+
+Aucun changement fonctionnel n'est introduit par cette mise à jour documentaire.
