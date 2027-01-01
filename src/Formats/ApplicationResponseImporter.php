@@ -17,7 +17,7 @@ class ApplicationResponseImporter
 
     public static function fromXml(string $xmlContent): ApplicationResponse
     {
-        if (is_file($xmlContent)) {
+        if (!str_starts_with(ltrim($xmlContent), '<') && is_file($xmlContent)) {
             $file = file_get_contents($xmlContent);
             if ($file === false) {
                 throw new \InvalidArgumentException('Impossible de lire le fichier XML');
