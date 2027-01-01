@@ -12,6 +12,7 @@ use Peppol\Models\Party;
 use Peppol\Models\InvoiceLine;
 use Peppol\Models\PaymentInfo;
 use Peppol\Models\AttachedDocument;
+use Peppol\Models\ExternalDocumentReference;
 use Peppol\Models\AllowanceCharge;
 use Peppol\Models\VatBreakdown;
 use Peppol\Exceptions\ImportWarningException;
@@ -535,35 +536,52 @@ class XmlImporter
         $attachedDocs = $xpath->query('//cac:AdditionalDocumentReference');
 
         foreach ($attachedDocs as $docNode) {
+            $description = self::getXPathValue($xpath, 'cbc:DocumentDescription', null, $docNode);
+            $documentType = self::getXPathValue($xpath, 'cbc:DocumentTypeCode', null, $docNode);
+
+            // Référence externe : conserver l'URI telle quelle, sans effectuer de requête réseau.
+            $uri = self::getXPathValue(
+                $xpath,
+                'cac:Attachment/cac:ExternalReference/cbc:URI',
+                null,
+                $docNode
+            );
+            if ($uri !== null && $uri !== '') {
+                $id = self::getXPathValue($xpath, 'cbc:ID', null, $docNode);
+                $invoice->addExternalDocumentReference(
+                    new ExternalDocumentReference($uri, $id, $description, $documentType)
+                );
+                continue;
+            }
+
+            // Pièce jointe intégrée au XML.
             $embeddedDocNode = $xpath->query(
                 'cac:Attachment/cbc:EmbeddedDocumentBinaryObject',
                 $docNode
             )->item(0);
 
-            if (!$embeddedDocNode) {
-                continue; // Pas de contenu binaire — on ignore
-            }
-
-            $base64Content = $embeddedDocNode->nodeValue;
-            if (!($embeddedDocNode instanceof \DOMElement)) {
+            if (!$embeddedDocNode instanceof \DOMElement) {
                 continue;
             }
+
+            $base64Content = trim($embeddedDocNode->nodeValue ?? '');
             $mimeType = $embeddedDocNode->getAttribute('mimeCode');
             $filename = $embeddedDocNode->getAttribute('filename');
 
-            if (!$base64Content || !$mimeType || !$filename) {
+            if ($base64Content === '' || $mimeType === '' || $filename === '') {
                 continue;
             }
 
-            $fileContent = base64_decode($base64Content);
-            $description = self::getXPathValue($xpath, 'cbc:DocumentDescription', null, $docNode);
-            $documentType = self::getXPathValue($xpath, 'cbc:DocumentTypeCode', null, $docNode);
+            $fileContent = base64_decode($base64Content, true);
+            if ($fileContent === false) {
+                continue;
+            }
 
             try {
                 $document = new AttachedDocument($filename, $fileContent, $mimeType, $description, $documentType);
                 $invoice->attachDocument($document);
             } catch (\Exception $e) {
-                // Document invalide (type MIME non supporté, taille…) — on ignore
+                // Document invalide (type MIME non supporté, taille…) — on ignore.
             }
         }
     }
