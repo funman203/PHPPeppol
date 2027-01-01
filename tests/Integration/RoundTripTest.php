@@ -749,7 +749,7 @@ class RoundTripTest extends TestCase
         $uri = 'https://example.be/documents/justificatif.pdf?ref=123&lang=fr';
         $invoice = $this->buildInvoiceBase();
         $invoice->addExternalDocumentReference(
-            new ExternalDocumentReference($uri, 'JUSTIF-123', 'Justificatif de livraison', '130')
+            new ExternalDocumentReference('JUSTIF-123', $uri, 'Justificatif de livraison', '130')
         );
 
         $xml = (new XmlExporter($invoice))->toUbl21();
