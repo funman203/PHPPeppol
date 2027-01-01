@@ -42,7 +42,7 @@ Les mentions « testé » ne sont indiquées que lorsqu'un test ciblé a été r
 | BT-11 | cac:ProjectReference/cbc:ID | InvoiceBase.projectReference | Lu | Émis | **Présent** |
 | BT-12 | cac:ContractDocumentReference/cbc:ID | InvoiceBase.contractReference | Lu | Émis | **Présent** |
 | BT-13 / BT-14 | cac:OrderReference | InvoiceBase.purchaseOrderReference / salesOrderReference | Lu | Émis | **Présent** — vérifier la sentinelle NA dans le cas particulier sans numéro de commande |
-| BG-3 | cac:BillingReference | precedingInvoiceNumber / precedingInvoiceDate, une seule référence | Première occurrence lue | Une occurrence émise | **Partiel** — le groupe peut être répété (0..n) |
+| BG-3 | cac:BillingReference | precedingInvoiceNumber / precedingInvoiceDate, une seule référence | Premier ID et première IssueDate recherchés séparément dans l'ensemble des occurrences | Une occurrence émise | **Partiel** — références supplémentaires perdues ; risque d'associer au premier ID la date d'une occurrence suivante si la première n'a pas de date |
 | BT-15 / BT-16 | ReceiptDocumentReference / DespatchDocumentReference | receivingAdviceReference / despatchAdviceReference | Lus | Émis | **Présent** pour les occurrences uniques prévues |
 | BT-17 | cac:OriginatorDocumentReference/cbc:ID | Pas de propriété dédiée | Non lu | Non émis | **Absent** |
 | BT-19 | cbc:AccountingCost | InvoiceBase.buyerAccountingReference | Lu | Émis | **Présent** |
@@ -76,7 +76,7 @@ Les mentions « testé » ne sont indiquées que lorsqu'un test ciblé a été r
 | BT/BG | Élément UBL | Modèle PHP | Import XML | Export XML | État / observation |
 |---|---|---|---|---|---|
 | BG-13 | cac:Delivery | InvoiceBase.deliveryDate uniquement | ActualDeliveryDate lu | ActualDeliveryDate émis | **Partiel** — DeliveryLocation, adresse de livraison et DeliveryParty non représentés |
-| BG-16 | cac:PaymentMeans | Un seul PaymentInfo | Première occurrence lue ; le chemin nécessite un IBAN | Un seul bloc émis ; nécessite un IBAN | **Partiel** — 0..n non couvert ; paiements sans IBAN non représentés |
+| BG-16 | cac:PaymentMeans | Un seul PaymentInfo | Premier IBAN trouvé dans l'ensemble des blocs ; code, référence et BIC également recherchés séparément | Un seul bloc émis, uniquement si PaymentInfo possède un IBAN | **Partiel** — occurrences multiples non conservées ; les champs peuvent provenir de blocs différents ; un moyen sans IBAN est perdu |
 | BT-81 | PaymentMeansCode | PaymentInfo.paymentMeansCode | Lu si le bloc de paiement est traité | Émis | **Présent** pour les moyens pris en charge par PaymentInfo ; liste locale à examiner séparément |
 | BT-83 | PaymentID | PaymentInfo.paymentReference | Lu | Émis | **Présent** |
 | BG-17 | PayeeFinancialAccount | PaymentInfo.iban / bic | IBAN et BIC lus | IBAN et BIC émis | **Partiel** — nom du compte et autres métadonnées non représentés |
@@ -141,8 +141,8 @@ Cette liste sert à attirer l'attention sur des cas qui peuvent être rencontré
 | Cas rencontré ou possible | Comportement observé | Conséquence pratique |
 |---|---|---|
 | PaymentTerms sans IBAN exploitable | BT-20 est chargé avant la recherche d'un IBAN et stocké indépendamment dans InvoiceBase.paymentTerms | Pas de perte de BT-20 ; les données PaymentMeans sans IBAN restent non représentées par le modèle actuel |
-| Plusieurs BillingReference | Seule la première occurrence est lue et une seule est exportée | Références précédentes supplémentaires perdues |
-| Plusieurs PaymentMeans ou moyen sans IBAN | Un seul PaymentInfo ; le chargement actuel suppose un IBAN | Données de paiement par carte / mandat ou occurrences supplémentaires ignorées |
+| Plusieurs BillingReference | Premier ID et première date recherchés séparément ; une seule référence est exportée | Références supplémentaires perdues ; si la première référence n'a pas de date et qu'une suivante en a une, la date suivante peut être associée au premier numéro |
+| Plusieurs PaymentMeans ou moyen sans IBAN | Un seul PaymentInfo ; les valeurs IBAN, PaymentMeansCode, PaymentID et BIC sont extraites par requêtes globales indépendantes ; l'export exige un IBAN | Occurrences supplémentaires perdues ; risque de combiner des champs de PaymentMeans différents ; les moyens sans compte représentable sont ignorés sans anomalie dédiée |
 | AdditionalDocumentReference avec ExternalReference/URI | URI, ID, DocumentTypeCode et DocumentDescription sont conservés dans ExternalDocumentReference ; aucun téléchargement n'est effectué | Référence externe disponible au round-trip et dans le rendu HTML (PR #10) |
 | BT-120 texte d'exonération | Le texte source est conservé séparément de BT-121 et réémis tel quel lorsqu'il existe (PR #8) | Pas de perte du libellé source ; BT-120 seul est représentable |
 | Price/BaseQuantity | La quantité de base est absorbée dans le prix unitaire | Valeurs et structure source non restituées à l'identique |
