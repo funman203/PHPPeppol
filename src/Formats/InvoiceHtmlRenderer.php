@@ -529,7 +529,7 @@ class InvoiceHtmlRenderer
 
                 foreach ($externalReferences as $reference) {
                     $uri = $reference->getUri();
-                    $displayName = $reference->getId() ?? $uri;
+                    $displayName = $reference->getId();
                     $html .= '<div class="pep-attachment-block">';
                     $html .= '<div class="pep-attachment-header">';
                     $html .= '<span class="pep-attachment-icon">🔗</span>';
