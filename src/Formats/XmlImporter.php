@@ -116,7 +116,7 @@ class XmlImporter
 
         // Auto-détection de la classe cible à partir de la racine UBL.
         if ($targetClass === null) {
-            $targetClass = $isCreditNote ? \\PeppolCreditNote::class : EN16931Invoice::class;
+            $targetClass = $isCreditNote ? \PeppolCreditNote::class : EN16931Invoice::class;
         }
 
         // Extraction des données obligatoires. BT-3 porte un nom différent
