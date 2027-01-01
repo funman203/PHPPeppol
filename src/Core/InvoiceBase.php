@@ -1029,11 +1029,14 @@ abstract class InvoiceBase implements \JsonSerializable
             return [];
         }
 
+        $recalcLineExtension = 0.0;
         $recalcTaxExclusive = 0.0;
         $recalcTaxAmount = 0.0;
 
-        // TVA calculée par taux sur base agrégée, comme la spec l'exige
+        // BT-131 : somme des montants nets des lignes
+        // BT-109 : montant net après remises/majorations document
         foreach ($this->invoiceLines as $line) {
+            $recalcLineExtension += $line->getLineAmount();
             $recalcTaxExclusive += $line->getLineAmount();
         }
 
@@ -1066,11 +1069,14 @@ abstract class InvoiceBase implements \JsonSerializable
         }
         $recalcTaxAmount = round($recalcTaxAmount, 2);
         $recalcTaxInclusive = round($recalcTaxExclusive + $recalcTaxAmount, 2);
+        $recalcPayable = round($recalcTaxInclusive - $this->importedTotals['prepaid'], 2);
 
         $warnings = [];
         foreach ([
+            'lineExtension' => round($recalcLineExtension, 2),
             'taxExclusive' => $recalcTaxExclusive,
             'taxInclusive' => $recalcTaxInclusive,
+            'payable' => $recalcPayable,
             'taxAmount' => $recalcTaxAmount,
         ] as $key => $calcValue) {
             $declared = $this->importedTotals[$key];
