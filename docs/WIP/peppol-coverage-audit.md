@@ -621,6 +621,8 @@ La liste de modèles est une liste de départ, à compléter avec les classes ef
 | 2027-01-01 | 5 — Listes de codes | Comparaison statique des constantes et du chapitre 12 Peppol 3.0.22 : 17 devises locales, 13 moyens de paiement, 18 schemes EAS, types de facture réduits, MIME non alignés, 119 doublons bruts dans UNIT_CODES ; distinctions VAT category B / A-deviation documentées | Faire le diff exhaustif des listes et définir quelles listes doivent être versionnées / partagées |
 | 2027-01-01 | 5 — Unités | Rapprochement de UNIT_CODES avec la règle BR-CL-23 : seuls des codes Rec. 21 non préfixés sont présents pour les unités de paquetage, les codes X requis sont absents ; 119 doublons de clés détectés | Ajouter des tests positifs / négatifs X-prefixed et reconstruire la liste source avant modification |
 | 2027-01-01 | 6 — Règles BR | Vérification des pages Peppol 3.0 : BR-CO-18 à 24 et BR-CO-26 détaillées ; BR-CO-19 autorise BT-8 seul ; BR-29/30 sont les contrôles d'ordre de dates ; corrections aux références BR-31..44 | Continuer le registre des règles de TVA par catégorie, des montants décimaux et des dépendances conditionnelles |
+| 2027-01-01 | 6 — TVA catégories | Vérification des règles de catégories : BR-E-10, BR-AE-10, BR-IC-10, BR-G-10, BR-O-10 et interdictions BR-S-10, BR-Z-10, BR-AF-10, BR-AG-10 ; BR-CL-17 inclut aussi B avec BR-B-01/02 | Compléter les règles catégorielles restantes et rapprocher les taux / bases calculés avec le Schematron officiel |
+
 
 
 
@@ -629,6 +631,9 @@ La liste de modèles est une liste de départ, à compléter avec les classes ef
 ---
 
 ## 9. Références
+- BR-CL-17 — codes des catégories TVA (inclut B) : https://docs.peppol.eu/poacc/billing/3.0/rules/ubl-tc434/BR-CL-17/
+- BR-B-01 — catégorie B réservée aux factures domestiques italiennes : https://docs.peppol.eu/poacc/billing/3.0/rules/ubl-tc434/BR-B-01/
+- BR-B-02 — catégorie B incompatible avec le taux standard S dans la même facture : https://docs.peppol.eu/poacc/billing/3.0/rules/ubl-tc434/BR-B-02/
 - BR-CO-18 — présence d'au moins un VAT Breakdown : https://docs.peppol.eu/poacc/billing/3.0/rules/ubl-tc434/BR-CO-18/
 - BR-CO-19 — présence des dates de période ou BT-8 seul : https://docs.peppol.eu/poacc/billing/3.0/rules/ubl-tc434/BR-CO-19/
 - BR-CO-20 — présence d'une date de période de ligne : https://docs.peppol.eu/poacc/billing/3.0/rules/ubl-tc434/BR-CO-20/
@@ -1247,7 +1252,7 @@ Références détaillées :
 5. XmlExporter::addTaxTotals() écrit le code BT-121 lorsqu'il est présent et reconstruit BT-120 à partir de InvoiceConstants::VAT_EXEMPTION_REASONS. Ce texte généré n'est pas le texte original fourni par le système source.
 6. VatBreakdown::requiresExemptionReason() retourne true pour E, AE, K, G, O. VatBreakdown::validate() exige donc un code BT-121 pour ces catégories, même si les règles Peppol de base acceptent un code BT-121 ou un texte BT-120. Le modèle est ainsi plus restrictif qu'une facture Peppol valide contenant seulement un texte BT-120.
 7. VatBreakdown::validate() ne vérifie pas que BT-121 appartient à la liste VATEX. Le constructeur et setExemptionReason() de VatBreakdown ne font pas non plus ce contrôle. Un code importé invalide peut donc ne pas être détecté par cette validation. Le contrôle de liste est réalisé uniquement par InvoiceLine::setVatExemptionReason() lors de la construction / modification d'une ligne, pas sur les ventilations importées existantes.
-8. Le contrôle requiresExemptionReason() ne vérifie pas l'interdiction d'un code ou texte d'exonération pour S (standard), Z (zero rated), L (IGIC) et M (IPSI), ni la correspondance sémantique du code au contexte de catégorie (par exemple VATEX-EU-G pour export). Ces aspects relèvent des règles BR-S-10, BR-Z-10, BR-AF-10, BR-AG-10, BR-E-10, BR-AE-10, BR-IC-10, BR-G-10, BR-O-10 et BR-CL-22.
+8. Le contrôle requiresExemptionReason() ne vérifie pas l'interdiction d'un code ou texte d'exonération pour S (standard), Z (zero rated), L (IGIC) et M (IPSI), ni la correspondance sémantique du code au contexte de catégorie (par exemple VATEX-EU-G pour export). La validation actuelle ne rejette pas non plus une raison attachée à la catégorie B si le modèle était étendu pour la prendre en charge. Ces aspects relèvent des règles BR-S-10, BR-Z-10, BR-AF-10, BR-AG-10, BR-E-10, BR-AE-10, BR-IC-10, BR-G-10, BR-O-10 et BR-CL-22.
 
 #### Version de la liste VATEX : attention à ne pas mélanger 3.0.22 et 3.1.0
 
@@ -1273,6 +1278,27 @@ Références :
 | BR-E-10 | Pour catégorie E, BT-120 ou BT-121 requis | Le modèle exige BT-121 uniquement : trop restrictif si BT-120 seul |
 | BR-AE-10 / BR-IC-10 / BR-G-10 / BR-O-10 | Le texte ou code doit exprimer le motif correspondant à la catégorie | Pas de validation contextuelle identifiée |
 | Round-trip du contenu | Conserver le BT-120 source lorsqu'il est fourni, et le BT-121 lorsqu'il est fourni | BT-121 seulement ; BT-120 source perdu et reconstruit depuis une constante |
+
+#### Catégorie B — Split payment italien (A-deviation)
+
+La liste locale VAT_CATEGORIES ne comprend pas B, mais la liste normative BR-CL-17 inclut explicitement B aux côtés des autres catégories UNCL5305. Le profil a donc un cas d'usage supplémentaire conditionnel, même si B ne figure pas dans la Table 14 générale.
+
+Règles contextuelles :
+- **BR-B-01** : une facture contenant la catégorie B doit être domestique italienne ; le test vérifie que les codes pays présents sont IT.
+- **BR-B-02** : dès qu'une ligne, remise ou majoration utilise B, aucune ligne, remise ou majoration de la même facture ne peut utiliser S (taux standard).
+
+Comportement PHP actuel :
+- InvoiceConstants::VAT_CATEGORIES ne contient pas B.
+- InvoiceLine::setVatCategory() rejette donc B.
+- AllowanceCharge vérifie également l'appartenance à VAT_CATEGORIES et rejette B.
+- Il n'existe pas de validation contextuelle du pays IT ni d'interdiction de mélanger B et S.
+
+Conclusion : B est un cas Peppol autorisé sous condition, pas une simple extension privée à exclure. Le modèle devrait pouvoir le représenter si la bibliothèque vise la couverture de toutes les factures Peppol 3.0.22 ; l'acceptation doit être encadrée par BR-B-01 / BR-B-02. La mise en œuvre doit aussi vérifier comment classifier l'Invoice lorsque des pays multiples sont présents.
+
+Références :
+- BR-CL-17 : https://docs.peppol.eu/poacc/billing/3.0/rules/ubl-tc434/BR-CL-17/
+- BR-B-01 : https://docs.peppol.eu/poacc/billing/3.0/rules/ubl-tc434/BR-B-01/
+- BR-B-02 : https://docs.peppol.eu/poacc/billing/3.0/rules/ubl-tc434/BR-B-02/
 
 Tests futurs à ajouter :
 - import / export d'un TaxSubtotal contenant uniquement BT-120 ;
@@ -1303,7 +1329,7 @@ Une liste PHP qui contient certains codes officiels n'est pas nécessairement co
 |---|---|---|---|---|
 | BT-3 — InvoiceTypeCode | Table 10, subset UNTDID 1001 D.16B ; BR-CL-01, P0100/P0101 et P0112 | INVOICE_TYPE_CODES : 6 clés (380, 381, 386, 384, 383, 389) | setInvoiceTypeCode() vérifie uniquement l'appartenance à cette liste | **Sous-ensemble local nettement incomplet et mélange de types Invoice/CreditNote** : Table 10 contient bien plus de types, dont 326 ; 381 est un type de CreditNote (Table 11), pas de facture ; le fait qu'il soit présent dans la constante commune révèle que les sous-ensembles Invoice et CreditNote ne sont pas séparés. Les restrictions P0112 sur 326, 384 et 389 sont contextuelles et ne sont pas contrôlées par cette simple liste. |
 | BT-5 / BT-6 et @currencyID | ISO 4217 alpha-3 ; BR-CL-03 / BR-CL-04 / BR-CL-05 | CURRENCY_CODES : 17 valeurs | setDocumentCurrencyCode() vérifie l'appartenance à la liste | **Liste beaucoup trop réduite** : la norme demande le jeu de valeurs ISO 4217 utilisé par le profil, pas une sélection de 17 devises. BGN a été retiré du jeu Peppol en 3.0.21 et reste accepté localement ; HRK est également absent de la liste vérifiée par BR-CL-04 mais reste accepté ; XCG a été ajouté en 3.0.21 mais n'est pas présent localement. Une comparaison complète à la liste de BR-CL-03/04/05 est nécessaire. |
-| BT-151 / BT-95 / BT-102 / BT-118 — VAT category | BR-CL-17 / BR-CL-18 ; subset UNCL5305 D.16B défini à la Table 14 | VAT_CATEGORIES : 9 codes (S, Z, E, AE, K, G, O, L, M) | InvoiceLine::setVatCategory() et AllowanceCharge::validate() contrôlent l'appartenance | Les 9 codes correspondent aux valeurs de la Table 14 du profil Peppol Billing 3.0.22. **Ne pas ajouter automatiquement B** parce qu'il existe dans le code UNCL5305 de base : B correspond au split payment italien / A-deviation et doit être traité comme une extension nationale distincte. Les règles BR-B-01/B-02 existent dans le corpus de règles mais ne suffisent pas à remplacer la restriction explicite du profil. |
+| BT-151 / BT-95 / BT-102 / BT-118 — VAT category | BR-CL-17 / BR-CL-18 ; subset UNCL5305 D.16B ; Table 14 + règles d'exception B | VAT_CATEGORIES : 9 codes locaux (S, Z, E, AE, K, G, O, L, M) ; le code B est absent | InvoiceLine::setVatCategory() et les contrôles d'AllowanceCharge rejettent B | **Couverture partielle** : Table 14 expose les neuf catégories courantes, mais BR-CL-17 autorise également B. Les règles BR-B-01 et BR-B-02 restreignent ce code au contexte d'une facture domestique italienne et interdisent de le mélanger au code S. Le modèle rejette actuellement ce cas Peppol valide ; l'ajout de B doit être accompagné des deux contrôles contextuels, pas d'un simple ajout dans la liste. |
 | BT-81 — PaymentMeansCode | BR-CL-16 ; UNCL4461 D.16B, liste complète | PAYMENT_MEANS_CODES : 13 codes | PaymentInfo::setPaymentMeansCode() et validate() contrôlent l'appartenance | **Liste trop réduite** : la liste officielle inclut notamment 69 (Transfer Advice) et 98 (JP, Electronically Recorded Monetary Claims), absents des 13 valeurs locales. Le code 69 a été ajouté aux listes Peppol précédemment ; la table D.16B actuelle contient également 98. La validation rejette donc des codes valides du référentiel. |
 | BT-34 / BT-49 — Endpoint schemeID | BR-CL-25 ; CEF Electronic Address Scheme (EAS) | ELECTRONIC_ADDRESS_SCHEMES : 18 codes | ElectronicAddress::setSchemeId() vérifie l'appartenance | **Liste trop réduite et périmée** : l'EAS Peppol comprend bien davantage de codes ; 0037 figure encore dans le tableau PHP alors qu'il a été retiré lors de la release 3.0.21. En conséquence le modèle peut rejeter des schemes valides et accepter un scheme supprimé. EAS est distinct de la liste ICD ISO 6523. |
 | BT-130 / BT-149 — unitCode | BR-CL-23 ; UNECE Recommendation 20 rev. 11 (2015) et Recommendation 21 avec préfixe X | UNIT_CODES : 284 entrées textuelles dans le tableau source, mais seulement 165 clés uniques ; UNIT_CODES_SHORT est destiné à l'affichage | InvoiceLine::setUnitCode() contrôle UNIT_CODES | **Écart concret** : le commentaire source annonce Recommendation 20 rev. 16 (2021), alors que Peppol 3.0.22 référence Rec. 20 rev. 11 et les codes Rec. 21 préfixés par X. Le tableau comporte 119 occurrences de clés en doublon (284 déclarations pour 165 clés PHP effectives). Il contient des codes de paquetage Rec. 21 non préfixés (ex. BX, PK, PX, BG) et ne contient aucun des codes préfixés attendus testés (XBG, XBX, XCT, XCY, XBA, XPK, XPX, XRL, XSA, XST). Le code PHP accepte donc certains codes sous leur forme non conforme et rejette les formes Peppol préfixées. UNIT_CODES_SHORT est utilisé pour l'affichage compact par InvoiceHtmlRenderer, pas pour valider les documents. |
@@ -1338,6 +1364,7 @@ Une liste PHP qui contient certains codes officiels n'est pas nécessairement co
 5. Reconstituer la liste d'unités conforme à Rec. 20 rev. 11 + Rec. 21 préfixée X ; retirer les codes Rec. 21 non préfixés, ajouter leurs codes X, supprimer les doublons de clés et mettre à jour la source documentaire.
 6. Ajouter les listes manquantes et contrôles ICD, UNCL7143, UNCL5189, UNCL7161 et UNCL2005 au fur et à mesure de la modélisation de leurs champs.
 7. Étendre validateCountryCode() à une validation réelle ISO 3166-1, en tenant compte des codes permis par Peppol et des exceptions éventuelles.
+8. Ajouter la catégorie B au modèle de façon conditionnelle pour le split payment italien, avec les règles BR-B-01 / BR-B-02.
 
 **Aucune de ces listes n'est modifiée dans cette PR** : ce bloc documente uniquement les résultats de l'audit et prépare des changements séparés.
 
@@ -1404,7 +1431,7 @@ Il faut ajouter des tests de round-trip couvrant BaseQuantity différent de 1 et
 | 2 — Modèle PHP | Première passe des classes principales et des groupes Party, Address, Payment, InvoiceLine effectuée ; matrices racine et sous-groupes ajoutées | Compléter les champs leaf-by-leaf restants (Tax, références, AdditionalDocumentReference, Price) et confirmer chaque cardinalité / attribut |
 | 3 — Import XML | Première passe des groupes racine et sous-groupes Party / Payment / InvoiceLine effectuée | Compléter Tax, LegalMonetaryTotal, documents joints et chaque attribut ; ajouter tests pour les occurrences répétables |
 | 4 — Export XML | Première passe des groupes racine et sous-groupes Party / Payment / InvoiceLine effectuée | Compléter Tax, LegalMonetaryTotal, documents joints et vérifier ordre / cardinalités / attributs |
-| 5 — Validation des valeurs | Matrice des principales listes ajoutée en 11.13 ; écarts démontrés pour ISO4217, UNCL4461, EAS, UNCL1001, MIME et unités ; VATEX/ICD et autres listes restent à diff exhaustif | Finaliser les diffs versionnés et compléter les contrôles contextuels / checksums |
+| 5 — Validation des valeurs | Matrice des listes ajoutée en 11.13 ; écarts démontrés pour ISO4217, UNCL4461, EAS, UNCL1001, MIME et unités ; exception TVA B absente du modèle malgré BR-CL-17 / BR-B-01 / BR-B-02 | Finaliser les diffs versionnés et compléter les contrôles contextuels / checksums |
 | 6 — Règles EN 16931 / Peppol / UBL.BE | Matrice des règles de calcul, référence acheteur, endpoint, VAT breakdown, périodes, allowances/charges et identifiant Seller détaillée en 11.11 / 11.11.1 | Compléter les règles restantes, vérifier les identifiants de règle et couvrir les règles spécifiques de catégorie TVA / pays |
 | 7 — XSD / Schematron / PHP | Première vérification du dépôt effectuée : pas de validateur XSD/Schematron actif confirmé ; seuls validate() PHP et des tests XPath sont présents | Décider de l'architecture et du référentiel d'artefacts ; éventuellement vérifier l'historique Git |
 | 8 — Plan d'implémentation | Non commencé | Attendre la fin de l'audit |
