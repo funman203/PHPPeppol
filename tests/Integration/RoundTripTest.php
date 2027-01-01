@@ -331,7 +331,7 @@ class RoundTripTest extends TestCase
         try {
             \PeppolInvoice::fromXml($dom->saveXML(), strict: false);
             $this->fail('Une incohérence de ventilation TVA doit déclencher ImportWarningException.');
-        } catch (\Peppol\\Exceptions\\ImportWarningException $e) {
+        } catch (\Peppol\Exceptions\\ImportWarningException $e) {
             $imported = $e->getInvoice();
 
             $this->assertArrayHasKey('vatBreakdown.S_21_.taxableAmount', $e->getWarnings());
