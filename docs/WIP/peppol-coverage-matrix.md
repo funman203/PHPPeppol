@@ -10,7 +10,7 @@
 Cette matrice sert d'abord à répondre à une question concrète : lorsqu'un champ apparaît dans une facture ou une note de crédit UBL reçue ou à émettre, peut-on le représenter dans le modèle PHPPeppol, le lire à l'import et le réémettre à l'export ?
 
 Le périmètre est volontairement pragmatique :
-- les champs courants d'une facture et ceux susceptibles de provoquer des pertes ou des surprises lors de l'import de documents tiers ;
+- les champs courants des factures et notes de crédit, ainsi que ceux susceptibles de provoquer des pertes ou des surprises lors de l'import de documents tiers ;
 - les cardinalités lorsqu'elles ont un effet concret sur la conservation des données ;
 - les extensions utiles aux échanges belges et les possibilités UBL/Peppol qui méritent d'être connues.
 
@@ -32,7 +32,7 @@ Les mentions « testé » ne sont indiquées que lorsqu'un test ciblé a été r
 | BT-23 | cbc:ProfileID | Valeur de configuration de XmlExporter, pas de propriété InvoiceBase | Reconnu mais non conservé dans l'objet | Émis depuis la configuration | **Partiel** — pas de round-trip de la valeur |
 | BT-1 | cbc:ID | InvoiceBase.invoiceNumber | Lu à la création | Émis | **Présent** — test de présence et round-trip racine repérés |
 | BT-2 | cbc:IssueDate | InvoiceBase.issueDate | Lu à la création | Émis | **Présent** — validation de date et round-trip racine repérés |
-| BT-3 | cbc:InvoiceTypeCode | InvoiceBase.invoiceTypeCode | Lu à la création | Émis | **Présent** — sous-ensemble local de codes à examiner séparément |
+| BT-3 | cbc:InvoiceTypeCode / CreditNoteTypeCode | InvoiceBase.invoiceTypeCode | InvoiceTypeCode lu pour Invoice ; le chemin CreditNote reste à corriger (voir section 6) | Élément adapté par l'exporteur CreditNote spécialisé | **Partiel** — listes de codes et import CreditNote à vérifier séparément |
 | BT-5 | cbc:DocumentCurrencyCode | InvoiceBase.documentCurrencyCode | Lu à la création | Émis | **Présent** — couverture des devises à examiner séparément |
 | BT-6 | cbc:TaxCurrencyCode | Pas de propriété dédiée | Non lu | Non émis | **Absent** — lié au second TaxTotal / BT-111 |
 | BT-7 | cbc:TaxPointDate | Pas de propriété dédiée | Non lu ; relevé comme élément racine inattendu en lenient | Non émis | **Absent** |
@@ -58,7 +58,7 @@ Les mentions « testé » ne sont indiquées que lorsqu'un test ciblé a été r
 | BT-28 / BT-45 | PartyName/Name | Pas de propriété distincte | Non lu comme champ séparé | Alimenté avec Party.name | **Partiel** — trading name confondu avec RegistrationName |
 | BT-29 / BT-46 | PartyIdentification/ID | Pas de collection dédiée ; `companyId` est scalaire et utilisé comme substitut partiel | **Non lu** : l'import ne consulte pas `cac:PartyIdentification` | Seller : au plus un `PartyIdentification` fabriqué depuis `companyId` ; Buyer : aucun `PartyIdentification` dédié | **Partiel** — les IDs source de ce groupe sont perdus ; répétitions et `schemeID` non préservés |
 | BT-30 / BT-47 | PartyLegalEntity/CompanyID | `Party.companyId` | Premier `PartyLegalEntity/CompanyID` lu sans attribut `schemeID` | Émis si présent, sans `schemeID` | **Partiel** — un seul identifiant ; scheme source perdu ; seller exporte aussi la même valeur dans PartyIdentification |
-| BT-31 / BT-32 / BT-48 | PartyTaxScheme/CompanyID + TaxScheme/ID | `Party.vatId`, un seul identifiant ; pas de modèle du régime fiscal | Premier `CompanyID` lu sans vérifier/conserver `TaxScheme/ID` ; seller import exige également une TVA pour construire la partie | Seller émet un `PartyTaxScheme` même si VAT nul (CompanyID vide) ; Buyer l'émet seulement si VAT présente ; `TaxScheme/ID` fixé à `VAT` | **Partiel** — occurrences multiples, schemes et identifiants fiscaux autres que TVA perdus ; asymétrie seller/buyer |
+| BT-31 / BT-32 / BT-48 | PartyTaxScheme/CompanyID + TaxScheme/ID | `Party.vatId`, un seul identifiant ; pas de modèle du régime fiscal | Premier `CompanyID` lu sans vérifier/conserver `TaxScheme/ID` ; l'absence de TVA n'empêche plus de construire le vendeur (PR #15) | Seller émet un `PartyTaxScheme` même si VAT nul (CompanyID vide) ; Buyer l'émet seulement si VAT présente ; `TaxScheme/ID` fixé à `VAT` | **Partiel** — occurrences multiples, schemes et identifiants fiscaux autres que TVA perdus ; asymétrie seller/buyer |
 | BT-33 | PartyLegalEntity/CompanyLegalForm | `Party.companyLegalForm` | Lu | Émis si présent | **Présent** pour le texte de forme juridique |
 | BT-34 / BT-49 | EndpointID | Party.electronicAddress / ElectronicAddress | Lu ; schemeID absent remplacé par 9925 dans le chemin examiné | Émis avec schemeID si l'objet est présent | **Présent avec réserve** — le défaut 9925 peut masquer un attribut source manquant |
 | BT-35 / BT-50 | PostalAddress/StreetName | Address.streetName nullable | Lu ; composant absent conservé comme null | Émis uniquement s'il est renseigné | **Présent** — adresse partielle conservée depuis la PR #15 |
@@ -224,19 +224,15 @@ Ces éléments constituent un réservoir d'observations pour les étapes suivant
 
 Cette synthèse classe les constats selon leur impact potentiel sur une facture ou une note de crédit entrante. Elle ne transforme pas les limites recensées en demandes automatiques de développement : les évolutions de modèle restent à confirmer à partir de documents réels et des besoins des applications clientes.
 
-### Priorité 1 — Éviter les factures incomplètes ou les associations erronées
+### Priorité 1 — Éviter les pertes silencieuses et vérifier les parcours documentaires
 
 Ces cas méritent une attention avant l'ajout de nouvelles propriétés UBL, car ils peuvent altérer des données métier sans que l'appelant en soit clairement averti.
 
 | Sujet | Risque constaté | Orientation recommandée |
 |---|---|---|
-| Construction du vendeur | Un vendeur sans TVA, ou sans l'un des champs actuellement exigés, peut être entièrement omis alors que le XML contient d'autres informations exploitables. | Découpler la construction de Party de la présence de la TVA. Conserver les données disponibles ; signaler les champs absents/incohérents selon le contrat strict/lenient. |
-| Construction de l'acheteur | Une adresse postale incomplète peut entraîner l'omission de tout l'acheteur. | Construire la partie avec les informations disponibles et traiter séparément l'adresse incomplète. Ne pas perdre EndpointID, nom ou autres identifiants. |
-| BillingReference | Les premières valeurs ID et IssueDate sont recherchées séparément : une date appartenant à une référence ultérieure peut être associée au premier numéro. | Corriger d'abord l'import pour lire chaque groupe comme une unité. Ajouter des tests de plusieurs références et de date absente. La collection complète peut suivre si le besoin est confirmé. |
-| PaymentMeans | Les champs sont recherchés indépendamment dans le document et peuvent être mélangés entre plusieurs blocs ; un moyen sans IBAN disparaît. | Lire chaque bloc indépendamment et ne pas exiger un IBAN pour représenter tout moyen de paiement. Signaler les occurrences non représentées. Une collection complète dépendra des usages réels. |
 | Pièces jointes | Une pièce jointe avec MIME absent/non pris en charge, filename absent ou Base64 invalide peut être ignorée sans anomalie dédiée. | Rendre la perte visible en mode lenient et définir le comportement strict. Ne pas abandonner silencieusement une pièce jointe invalide. |
 
-**Ordre de traitement suggéré :** les problèmes de construction des parties et de regroupement BillingReference/PaymentMeans ont été corrigés dans les PR #13 à #15. Les prochaines vérifications prioritaires concernent les pertes silencieuses de pièces jointes et la couverture spécifique des notes de crédit. Les contrôles currencyID restent une piste de faible priorité, compte tenu de la rareté des factures en devises dans les usages actuels.
+**Ordre de traitement suggéré :** les corrections des parties, BillingReference et PaymentMeans sont intégrées. Les prochaines vérifications prioritaires concernent les pertes silencieuses de pièces jointes et la couverture spécifique des notes de crédit. Les contrôles currencyID restent une piste de faible priorité, compte tenu de la rareté des factures en devises dans les usages actuels.
 
 ### Priorité 2 — Préserver les identifiants et les groupes répétables utiles
 
