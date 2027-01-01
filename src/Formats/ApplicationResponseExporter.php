@@ -149,6 +149,7 @@ class ApplicationResponseExporter
         $parent->appendChild($drElem);
     }
 
+    /** @param array{name?: string|null, endpointId?: string|null, endpointScheme?: string|null, streetName?: string|null, cityName?: string|null, postalZone?: string|null, countryCode?: string|null, vatId?: string|null, companyId?: string|null} $partyData */
     private function addParty(
         \DOMDocument $dom,
         \DOMElement $parent,
