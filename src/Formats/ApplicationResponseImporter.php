@@ -124,7 +124,8 @@ class ApplicationResponseImporter
                         $lineCode,
                         $lineId,
                         $reasonCode,
-                        $reasonNode instanceof \DOMElement ? ($reasonNode->getAttribute('listID') ?: null) : null
+                        $reasonNode instanceof \DOMElement ? ($reasonNode->getAttribute('listID') ?: null) : null,
+                        $reasonText
                     );
                 }
             }
