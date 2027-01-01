@@ -46,7 +46,7 @@ Les mentions « testé » ne sont indiquées que lorsqu'un test ciblé a été r
 | BT-15 / BT-16 | ReceiptDocumentReference / DespatchDocumentReference | receivingAdviceReference / despatchAdviceReference | Lus | Émis | **Présent** pour les occurrences uniques prévues |
 | BT-17 | cac:OriginatorDocumentReference/cbc:ID | Pas de propriété dédiée | Non lu | Non émis | **Absent** |
 | BT-19 | cbc:AccountingCost | InvoiceBase.buyerAccountingReference | Lu | Émis | **Présent** |
-| BT-20 | cac:PaymentTerms/cbc:Note | InvoiceBase.paymentTerms | Lu seulement après détection d'un IBAN dans PaymentMeans ; sinon ignoré par le chemin actuel | Émis | **Partiel** — anomalie d'import à conserver en priorité dans les points d'attention |
+| BT-20 | cac:PaymentTerms/cbc:Note | InvoiceBase.paymentTerms | Lu indépendamment de PaymentMeans et de la présence d'un IBAN | Émis indépendamment | **Présent** — corrigé et couvert par un test de régression dans la PR #7 |
 | BT-22 | cbc:Note | InvoiceBase.invoiceNote | Lu | Émis | **Présent** |
 | BG-14 | cac:InvoicePeriod | invoicePeriodStartDate / invoicePeriodEndDate | Dates lues | Dates émises | **Partiel** — DescriptionCode / BT-8 non pris en charge |
 
@@ -82,7 +82,7 @@ Les mentions « testé » ne sont indiquées que lorsqu'un test ciblé a été r
 | BG-17 | PayeeFinancialAccount | PaymentInfo.iban / bic | IBAN et BIC lus | IBAN et BIC émis | **Partiel** — nom du compte et autres métadonnées non représentés |
 | BG-18 | CardAccount | Pas de modèle dédié | Non lu | Non émis | **Absent** |
 | BG-19 | PaymentMandate | Pas de modèle dédié | Non lu | Non émis | **Absent** |
-| BT-20 | PaymentTerms/Note | InvoiceBase.paymentTerms | Peut être ignoré si aucun IBAN n'est trouvé dans PaymentMeans | Émis indépendamment | **Partiel** — voir l'anomalie d'import signalée en section 1 |
+| BT-20 | PaymentTerms/Note | InvoiceBase.paymentTerms | Lu indépendamment de PaymentMeans et de la présence d'un IBAN | Émis indépendamment | **Présent** — corrigé dans la PR #7 |
 | BG-24 | cac:AdditionalDocumentReference | attachedDocuments[] / AttachedDocument | Plusieurs occurrences parcourues, mais uniquement si EmbeddedDocumentBinaryObject existe | Documents embarqués émis | **Partiel** — références externes, identifiant source et certaines métadonnées non conservés |
 | BG-24 / pièce jointe | cac:Attachment/cbc:EmbeddedDocumentBinaryObject | AttachedDocument.content / filename / mimeType | Binaire, nom et type MIME lus | Binaire Base64, nom et type MIME émis | **Présent** pour les pièces jointes embarquées |
 | — | ExternalReference/URI | Pas de propriété dédiée | Ignoré si aucune pièce binaire n'est présente | Non émis | **Absent** |
@@ -97,7 +97,7 @@ Les mentions « testé » ne sont indiquées que lorsqu'un test ciblé a été r
 | BT-110 | Premier cac:TaxTotal/cbc:TaxAmount | totalVatAmount | Premier TaxAmount lu | Un TaxAmount global émis | **Présent** pour le scénario standard à une devise |
 | BT-111 | Second cac:TaxTotal/cbc:TaxAmount | Pas de propriété dédiée | Non lu | Non émis | **Absent** — nécessite BT-6 et un second TaxTotal sans TaxSubtotal |
 | BG-23 | cac:TaxSubtotal[] | vatBreakdown[] / VatBreakdown | Sous-totaux du premier TaxTotal parcourus | Sous-totaux émis dans un seul TaxTotal | **Présent** pour le cas standard ; attributs, catégories et règles contextuelles à examiner |
-| BT-116 / BT-117 | TaxableAmount / TaxAmount dans TaxSubtotal | VatBreakdown.baseAmount / taxAmount | Lus et stockés, avec arrondi dans le constructeur | Émis à deux décimales | **Partiel** — devise source non préservée ; attention à la perte de précision à l'import |
+| BT-116 / BT-117 | TaxableAmount / TaxAmount dans TaxSubtotal | VatBreakdown.baseAmount / taxAmount | Lus puis arrondis à deux décimales par le constructeur VatBreakdown | Émis à deux décimales | **Présent pour le format Amount**, mais la précision excédentaire du XML source est perdue à l'import ; pas de devise distincte conservée |
 | BT-118 | TaxCategory/ID | VatBreakdown.category | Lu | Émis | **Présent** pour les catégories locales ; liste et contexte à examiner |
 | BT-119 | TaxCategory/Percent | VatBreakdown.vatRate | Lu ; absence convertie en 0 | Toujours émis | **Partiel** — distinction absent/0 perdue ; précision limitée à deux décimales à l'export |
 | BT-120 | TaxExemptionReason (texte) | Pas de propriété dédiée | Texte source ignoré | Texte reconstruit depuis le code VATEX local | **Partiel** — le texte original n'est pas conservé |
@@ -130,7 +130,7 @@ Les mentions « testé » ne sont indiquées que lorsqu'un test ciblé a été r
 | BT-158 | CommodityClassification[] | Un itemClassificationCode / itemClassificationListId | Première occurrence lue | Une occurrence émise | **Partiel** — répétition et listVersionID non conservés |
 | BT-159 | OriginCountry/IdentificationCode | InvoiceLine.originCountryCode | Lu | Émis | **Présent** — validation de la liste des pays à examiner |
 | — | AdditionalItemProperty[] | Pas de propriété dédiée | Non lu | Non émis | **Absent** |
-| BT-146 | Price/PriceAmount | InvoiceLine.unitPrice | Lu | Émis | **Présent** pour un prix simple ; formatage décimal à examiner |
+| BT-146 | Price/PriceAmount | InvoiceLine.unitPrice | Lu | Émis sans limitation artificielle à deux décimales | **Présent** pour un prix simple — formatage décimal corrigé dans la PR #7 ; la représentation interne reste un float |
 | — | Price/BaseQuantity | Pas de propriété dédiée conservant la valeur source | Lu puis intégré au calcul du prix unitaire | Non émis | **Partiel** — la valeur BaseQuantity d'origine est perdue |
 | — | Price/AllowanceCharge | Pas de propriété dédiée | Non lu | Non émis | **Absent** — remise sur prix unitaire |
 
@@ -150,7 +150,7 @@ Cette liste sert à attirer l'attention sur des cas qui peuvent être rencontré
 | Plusieurs CommodityClassification | Première occurrence uniquement | Classifications secondaires perdues |
 | TaxCurrencyCode / deuxième TaxTotal | BT-6 et BT-111 ne sont pas représentés | Cas de devise comptable secondaire non préservé |
 | BT-107 / BT-108 déclarés | Pas de conservation/comparaison séparée repérée | Une incohérence propre à ces totaux peut ne pas être identifiée précisément |
-| Valeurs avec précision décimale inhabituelle | Plusieurs constructeurs arrondissent à deux décimales ; certains champs non-Amount sont aussi formatés à deux décimales | Risque de perte de précision avant ou pendant le round-trip |
+| Valeurs avec précision décimale inhabituelle | Les champs de type Amount restent arrondis/émis à deux décimales ; les quantités, prix unitaires et taux sont exportés sans limitation artificielle à deux décimales. Les valeurs internes restent des float et certains constructeurs de montants, dont VatBreakdown, arrondissent à deux décimales. | Risque de perte de précision à l'import ou lors de calculs internes ; le formatage des champs non-Amount a été corrigé dans la PR #7 |
 
 ## 7. Comment utiliser cette matrice
 
