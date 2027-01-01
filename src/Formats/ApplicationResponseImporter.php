@@ -156,7 +156,7 @@ class ApplicationResponseImporter
         return $value !== '' ? $value : null;
     }
 
-    private static function node(\DOMXPath $xpath, string $query, ?\DOMNode $context = null): ?\DOMNode
+    private static function node(\DOMXPath $xpath, string $query, ?\DOMNode $context = null): \DOMNode|\DOMNameSpaceNode|null
     {
         $nodes = $xpath->query($query, $context);
         return $nodes !== false ? $nodes->item(0) : null;
