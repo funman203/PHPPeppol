@@ -199,7 +199,8 @@ class XmlImporter
      *
      * @param InvoiceBase $invoice
      * @param \DOMXPath   $xpath
-     */
+          * @param array<string> $anomalies
+*/
     private static function loadBasicData(InvoiceBase $invoice, \DOMXPath $xpath, bool $strict, array &$anomalies): void
     {
         // BT-9 — Date d'échéance
@@ -346,7 +347,7 @@ class XmlImporter
             'LegalMonetaryTotal',
             'InvoiceLine',
         ];
-        $rootNode = $xpath->query('/ubl:Invoice')->item(0);
+        $rootNode = self::queryNodes($xpath, '/ubl:Invoice')->item(0);
         if ($rootNode !== null) {
             foreach ($rootNode->childNodes as $child) {
                 if ($child->nodeType !== XML_ELEMENT_NODE) {
@@ -380,7 +381,8 @@ class XmlImporter
      *
      * @param InvoiceBase $invoice
      * @param \DOMXPath   $xpath
-     */
+          * @param array<string> $anomalies
+*/
     private static function loadSeller(InvoiceBase $invoice, \DOMXPath $xpath, bool $strict, array &$anomalies): void
     {
         $basePath = '//cac:AccountingSupplierParty/cac:Party';
@@ -413,7 +415,7 @@ class XmlImporter
         $electronicAddress = null;
         $endpointId = self::getXPathValue($xpath, "{$basePath}/cbc:EndpointID");
         if ($endpointId) {
-            $endpointNode = $xpath->query("{$basePath}/cbc:EndpointID")->item(0);
+            $endpointNode = self::queryNodes($xpath, "{$basePath}/cbc:EndpointID")->item(0);
             $schemeId = ($endpointNode instanceof \DOMElement) ? ($endpointNode->getAttribute('schemeID') ?: '9925') : '9925';
             try {
                 $electronicAddress = new ElectronicAddress($schemeId, $endpointId);
@@ -462,7 +464,8 @@ class XmlImporter
      *
      * @param InvoiceBase $invoice
      * @param \DOMXPath   $xpath
-     */
+          * @param array<string> $anomalies
+*/
     private static function loadBuyer(InvoiceBase $invoice, \DOMXPath $xpath, bool $strict, array &$anomalies): void
     {
         $basePath = '//cac:AccountingCustomerParty/cac:Party';
@@ -493,7 +496,7 @@ class XmlImporter
         $electronicAddress = null;
         $endpointId = self::getXPathValue($xpath, "{$basePath}/cbc:EndpointID");
         if ($endpointId) {
-            $endpointNode = $xpath->query("{$basePath}/cbc:EndpointID")->item(0);
+            $endpointNode = self::queryNodes($xpath, "{$basePath}/cbc:EndpointID")->item(0);
             $schemeId = ($endpointNode instanceof \DOMElement) ? ($endpointNode->getAttribute('schemeID') ?: '9925') : '9925';
             try {
                 $electronicAddress = new ElectronicAddress($schemeId, $endpointId);
@@ -532,7 +535,7 @@ class XmlImporter
      */
     private static function loadAttachedDocuments(InvoiceBase $invoice, \DOMXPath $xpath): void
     {
-        $attachedDocs = $xpath->query('//cac:AdditionalDocumentReference');
+        $attachedDocs = self::queryNodes($xpath, '//cac:AdditionalDocumentReference');
 
         foreach ($attachedDocs as $docNode) {
             $description = self::getXPathValue($xpath, 'cbc:DocumentDescription', null, $docNode);
@@ -556,7 +559,8 @@ class XmlImporter
             }
 
             // Pièce jointe intégrée au XML.
-            $embeddedDocNode = $xpath->query(
+            $embeddedDocNode = self::queryNodes(
+                $xpath,
                 'cac:Attachment/cbc:EmbeddedDocumentBinaryObject',
                 $docNode
             )->item(0);
@@ -633,7 +637,7 @@ class XmlImporter
         $paymentRef = self::getXPathValue($xpath, '//cac:PaymentMeans/cbc:PaymentID');
 
         try {
-            $paymentInfo = new PaymentInfo($paymentMeansCode, $iban, $bic, $paymentRef, $paymentTerms);
+            $paymentInfo = new PaymentInfo($paymentMeansCode ?? '30', $iban, $bic, $paymentRef, $paymentTerms);
             $invoice->setPaymentInfo($paymentInfo);
             if ($paymentTerms) {
                 $invoice->setPaymentTerms($paymentTerms);
@@ -646,7 +650,7 @@ class XmlImporter
             // Mode lenient : charge le BIC brut sans validation
             try {
                 $paymentInfo = PaymentInfo::withRawBic(
-                    $paymentMeansCode,
+                    $paymentMeansCode ?? '30',
                     $iban,
                     $bic,
                     $paymentRef,
@@ -695,11 +699,11 @@ class XmlImporter
         array &$anomalies
     ): void {
         // Sélection des AllowanceCharge enfants directs de Invoice (pas ceux des lignes)
-        $nodes = $xpath->query('/ubl:Invoice/cac:AllowanceCharge');
+        $nodes = self::queryNodes($xpath, '/ubl:Invoice/cac:AllowanceCharge');
 
         foreach ($nodes as $node) {
             $chargeIndicatorStr = self::getXPathValue($xpath, 'cbc:ChargeIndicator', 'false', $node);
-            $chargeIndicator = strtolower(trim($chargeIndicatorStr)) === 'true';
+            $chargeIndicator = strtolower(trim($chargeIndicatorStr ?? 'false')) === 'true';
 
             $amount = (float) self::getXPathValue($xpath, 'cbc:Amount', '0', $node);
             $baseAmount = self::getXPathValue($xpath, 'cbc:BaseAmount', null, $node);
@@ -713,7 +717,7 @@ class XmlImporter
                 $ac = new AllowanceCharge(
                     $chargeIndicator,
                     $amount,
-                    $vatCat,
+                    $vatCat ?? 'S',
                     $vatRate,
                     $baseAmount !== null ? (float) $baseAmount : null,
                     $percent !== null ? (float) $percent : null,
@@ -767,7 +771,7 @@ class XmlImporter
         // On ne peut l'affecter aux lignes que si une seule raison existe
         // pour le couple catégorie/taux concerné.
         $exemptionReasonsByTax = [];
-        $taxSubtotals = $xpath->query('//cac:TaxTotal/cac:TaxSubtotal');
+        $taxSubtotals = self::queryNodes($xpath, '//cac:TaxTotal/cac:TaxSubtotal');
         foreach ($taxSubtotals as $taxSubtotal) {
             $category = self::getXPathValue($xpath, 'cac:TaxCategory/cbc:ID', null, $taxSubtotal);
             $rate = self::getXPathValue($xpath, 'cac:TaxCategory/cbc:Percent', '0', $taxSubtotal);
@@ -778,7 +782,7 @@ class XmlImporter
             }
         }
 
-        $lines = $xpath->query('//cac:InvoiceLine');
+        $lines = self::queryNodes($xpath, '//cac:InvoiceLine');
 
         foreach ($lines as $lineNode) {
             $lineId = self::getXPathValue($xpath, 'cbc:ID', null, $lineNode);
@@ -788,8 +792,8 @@ class XmlImporter
                 continue;
             }
 
-            $quantityNode = $xpath->query('cbc:InvoicedQuantity', $lineNode)->item(0);
-            $quantity = $quantityNode ? (float) $quantityNode->nodeValue : 0;
+            $quantityNode = self::queryNodes($xpath, 'cbc:InvoicedQuantity', $lineNode)->item(0);
+            $quantity = $quantityNode ? (float) ($quantityNode->nodeValue ?? '0') : 0;
             $unitCode = ($quantityNode instanceof \DOMElement) ? ($quantityNode->getAttribute('unitCode') ?: 'C62') : 'C62';
 
             if ($quantity <= 0) {
@@ -813,7 +817,7 @@ class XmlImporter
                 $message = sprintf(
                     'Ligne %s : plusieurs motifs d\'exonération sont présents pour la catégorie %s à %.2f%% ; le XML Peppol ne permet pas de les rattacher individuellement aux lignes.',
                     $lineId,
-                    $vatCategory,
+                    $vatCategory ?? 'S',
                     $vatRate
                 );
                 if ($strict) {
@@ -832,7 +836,7 @@ class XmlImporter
                     $quantity,
                     $unitCode,
                     $unitPrice,
-                    $vatCategory,
+                    $vatCategory ?? 'S',
                     $vatRate,
                     $description
                 );
@@ -851,7 +855,7 @@ class XmlImporter
                         $quantity,
                         'C62',
                         $unitPrice,
-                        $vatCategory,
+                        $vatCategory ?? 'S',
                         $vatRate,
                         $description
                     );
@@ -936,10 +940,10 @@ class XmlImporter
             }
 
             // BT-157 — Identifiant standard article (EAN/GTIN)
-            $standardItemNodes = $xpath->query('cac:Item/cac:StandardItemIdentification/cbc:ID', $lineNode);
+            $standardItemNodes = self::queryNodes($xpath, 'cac:Item/cac:StandardItemIdentification/cbc:ID', $lineNode);
             if ($standardItemNodes && $standardItemNodes->length > 0) {
                 $standardItemNode = $standardItemNodes->item(0);
-                $standardItemId = trim($standardItemNode->nodeValue);
+                $standardItemId = trim($standardItemNode?->nodeValue ?? '');
                 $standardSchemeId = ($standardItemNode instanceof \DOMElement) ? ($standardItemNode->getAttribute('schemeID') ?: '0160') : '0160';
                 if ($standardItemId !== '') {
                     $line->setStandardItemId($standardItemId, $standardSchemeId);
@@ -947,10 +951,10 @@ class XmlImporter
             }
 
             // BT-158 — Code de classification article
-            $classificationNodes = $xpath->query('cac:Item/cac:CommodityClassification/cbc:ItemClassificationCode', $lineNode);
+            $classificationNodes = self::queryNodes($xpath, 'cac:Item/cac:CommodityClassification/cbc:ItemClassificationCode', $lineNode);
             if ($classificationNodes && $classificationNodes->length > 0) {
                 $classificationNode = $classificationNodes->item(0);
-                $classificationCode = trim($classificationNode->nodeValue);
+                $classificationCode = trim($classificationNode?->nodeValue ?? '');
                 $listId = ($classificationNode instanceof \DOMElement) ? ($classificationNode->getAttribute('listID') ?: 'STI') : 'STI';
                 if ($classificationCode !== '') {
                     $line->setItemClassificationCode($classificationCode, $listId);
@@ -964,10 +968,10 @@ class XmlImporter
             }
 
             // BG-28 — Remises et majorations au niveau ligne
-            $lineAcs = $xpath->query('cac:AllowanceCharge', $lineNode);
+            $lineAcs = self::queryNodes($xpath, 'cac:AllowanceCharge', $lineNode);
             foreach ($lineAcs as $lacNode) {
                 $lacChargeIndicator = strtolower(
-                    self::getXPathValue($xpath, 'cbc:ChargeIndicator', 'false', $lacNode)
+                    (self::getXPathValue($xpath, 'cbc:ChargeIndicator', 'false', $lacNode) ?? 'false')
                 ) === 'true';
                 $lacAmount = (float) self::getXPathValue($xpath, 'cbc:Amount', '0', $lacNode);
                 $lacBase = self::getXPathValue($xpath, 'cbc:BaseAmount', null, $lacNode);
@@ -981,7 +985,7 @@ class XmlImporter
                     $lac = new AllowanceCharge(
                         $lacChargeIndicator,
                         $lacAmount,
-                        $lacVatCat,
+                        $lacVatCat ?? 'S',
                         $lacVatRate,
                         $lacBase !== null ? (float) $lacBase : null,
                         $lacPercent !== null ? (float) $lacPercent : null,
@@ -1270,16 +1274,25 @@ class XmlImporter
      * @param \DOMNode|null   $contextNode Nœud de contexte pour les requêtes relatives
      * @return string|null
      */
+    private static function queryNodes(\DOMXPath $xpath, string $query, ?\DOMNode $contextNode = null): \DOMNodeList
+    {
+        $nodes = $contextNode !== null ? $xpath->query($query, $contextNode) : $xpath->query($query);
+        if ($nodes === false) {
+            throw new \RuntimeException(sprintf('Expression XPath invalide : %s', $query));
+        }
+        return $nodes;
+    }
+
     private static function getXPathValue(
         \DOMXPath $xpath,
         string $query,
         ?string $default = null,
         ?\DOMNode $contextNode = null
     ): ?string {
-        $nodes = $contextNode ? $xpath->query($query, $contextNode) : $xpath->query($query);
+        $nodes = self::queryNodes($xpath, $query, $contextNode);
 
-        if ($nodes && $nodes->length > 0) {
-            $value = trim($nodes->item(0)->nodeValue);
+        if ($nodes->length > 0) {
+            $value = trim($nodes->item(0)?->nodeValue ?? '');
             return $value !== '' ? $value : $default;
         }
 
