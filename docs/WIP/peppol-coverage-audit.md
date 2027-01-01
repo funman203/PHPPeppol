@@ -623,6 +623,8 @@ La liste de modèles est une liste de départ, à compléter avec les classes ef
 | 2027-01-01 | 6 — Règles BR | Vérification des pages Peppol 3.0 : BR-CO-18 à 24 et BR-CO-26 détaillées ; BR-CO-19 exige BT-73 ou BT-74 ; BT-8 ne remplace pas ces dates ; BR-29/30 sont les contrôles d'ordre de dates ; corrections aux références BR-31..44 | Continuer le registre des règles de TVA par catégorie, des montants décimaux et des dépendances conditionnelles |
 | 2027-01-01 | 6 — TVA catégories | Vérification des règles de catégories : BR-E-10, BR-AE-10, BR-IC-10, BR-G-10, BR-O-10 et interdictions BR-S-10, BR-Z-10, BR-AF-10, BR-AG-10 ; BR-CL-17 inclut aussi B avec BR-B-01/02 | Compléter les règles catégorielles restantes et rapprocher les taux / bases calculés avec le Schematron officiel |
 | 2027-01-01 | 6 — TVA par catégorie | Règles représentatives S/Z/E/AE/K/G/O/L/M/B inventoriées ; défaut d'export Percent catégorie O confirmé dans trois contextes ; règles d'exclusivité O-11 à O-14 et contraintes IC identifiées | Vérifier les règles catégorie-par-catégorie restantes et relever les méthodes PHP exactes pour chaque contrôle manquant |
+| 2027-01-01 | 5 / 6 — Décimales | BR-DEC-01/02/05/06/09-20/23-28 transcrites ; Amount vs Unit Price Amount / Percentage / Quantity distingués ; arrondis à la construction, contrôles lenient et formatage XML audités ; PriceAmount, VAT rates et MultiplierFactorNumeric tronqués à 2 décimales | Définir les tests et stratégie de validation pré-cast ; aucune correction PHP dans cette PR |
+
 
 
 
@@ -633,6 +635,10 @@ La liste de modèles est une liste de départ, à compléter avec les classes ef
 ---
 
 ## 9. Références
+- Peppol BIS §7.2 — sémantique des types Amount, Unit Price Amount, Percentage et Quantity : https://docs.peppol.eu/poacc/billing/3.0/bis/
+- Peppol BIS §9 — arrondis comptables et montant net de ligne : https://docs.peppol.eu/poacc/billing/3.0/bis/
+- Peppol BIS §10.2.2 — calcul du montant net de ligne et arrondi séparé : https://docs.peppol.eu/poacc/billing/3.0/bis/
+- BR-DEC-01/02/05/06/09-20/23-28 — limites de deux décimales sur les Amount ciblés : https://docs.peppol.eu/poacc/billing/3.0/bis/ (section 16.2.1, règles BR-DEC).
 - BR-S-05 à BR-S-10 — taux, bases, taxe et motif pour la catégorie S : https://docs.peppol.eu/poacc/billing/3.0/rules/ubl-tc434/
 - BR-Z-05 à BR-Z-10 — taux nul, taxe et motif pour la catégorie Z : https://docs.peppol.eu/poacc/billing/3.0/rules/ubl-tc434/
 - BR-E-05 à BR-E-10 — taux nul, taxe et motif pour la catégorie E : https://docs.peppol.eu/poacc/billing/3.0/rules/ubl-tc434/
@@ -1455,6 +1461,136 @@ Une liste PHP qui contient certains codes officiels n'est pas nécessairement co
 **Aucune de ces listes n'est modifiée dans cette PR** : ce bloc documente uniquement les résultats de l'audit et prépare des changements séparés.
 
 
+
+### 11.14 Précision décimale, arrondis et types numériques
+
+**Référence :** Peppol BIS Billing 3.0.22, §7.2 (Semantic data types), §9 (Rounding), §10 (Calculation) et règles BR-DEC-01 à BR-DEC-28.  
+**Statut :** première analyse détaillée effectuée ; écarts d'import / export et de validation identifiés. Aucune modification PHP dans cette PR.
+
+#### 11.14.1 Quatre types numériques à distinguer
+
+Le profil Peppol ne traite pas toutes les valeurs numériques comme des montants monétaires.
+
+| Type sémantique | Exemples de champs | Précision du profil | Traitement à appliquer |
+|---|---|---|---|
+| Amount | montants de lignes, remises, taxes, totaux, montants payés | Maximum 2 décimales | Contrôler la précision de la valeur déclarée ; calculer / arrondir les montants issus de formules selon les règles §9/§10 |
+| Unit Price Amount | BT-146 PriceAmount, prix unitaire | Aucune limite du nombre de décimales | Conserver la précision ; ne pas appliquer number_format(..., 2) |
+| Percentage | BT-119, BT-96, BT-103, BT-152, BT-94, BT-101, BT-138 et BT-143 | Aucune limite du nombre de décimales | Conserver la valeur et sa précision ; les contraintes de domaine (zéro / positif / plage) sont des règles distinctes |
+| Quantity | BT-129 InvoicedQuantity et BaseQuantity BT-149 | Aucune limite du nombre de décimales | Conserver la précision ; ne pas afficher / exporter systématiquement deux décimales |
+
+La liste exacte des champs doit être vérifiée dans le mapping BT de l'étape 1 avant de propager cette distinction à chaque propriété. En particulier, ne pas déduire qu'un champ est un Amount simplement parce qu'il est stocké en float.
+
+Le standard décrit :
+- Amount : valeur monétaire flottante jusqu'à deux chiffres fractionnaires ;
+- Unit Price Amount : aucune restriction sur le nombre de décimales ;
+- Percentage : aucune restriction ;
+- Quantity : aucune restriction.
+
+#### 11.14.2 Règles BR-DEC applicables à la cible 3.0.22
+
+Les règles officielles limitant à deux décimales sont ciblées. Il ne faut ni les étendre à toutes les valeurs float, ni oublier les champs moins visibles :
+
+| Règle | BT | Champ | Maximum |
+|---|---|---|---:|
+| BR-DEC-01 | BT-92 | Document level allowance amount | 2 |
+| BR-DEC-02 | BT-93 | Document level allowance base amount | 2 |
+| BR-DEC-05 | BT-99 | Document level charge amount | 2 |
+| BR-DEC-06 | BT-100 | Document level charge base amount | 2 |
+| BR-DEC-09 | BT-106 | Sum of invoice line net amounts | 2 |
+| BR-DEC-10 | BT-107 | Sum of allowances on document level | 2 |
+| BR-DEC-11 | BT-108 | Sum of charges on document level | 2 |
+| BR-DEC-12 | BT-109 | Invoice total amount without VAT | 2 |
+| BR-DEC-13 | BT-110 | Invoice total VAT amount | 2 |
+| BR-DEC-14 | BT-112 | Invoice total amount with VAT | 2 |
+| BR-DEC-15 | BT-111 | Invoice total VAT amount in accounting currency | 2 |
+| BR-DEC-16 | BT-113 | Paid amount | 2 |
+| BR-DEC-17 | BT-114 | Rounding amount | 2 |
+| BR-DEC-18 | BT-115 | Amount due for payment | 2 |
+| BR-DEC-19 | BT-116 | VAT category taxable amount | 2 |
+| BR-DEC-20 | BT-117 | VAT category tax amount | 2 |
+| BR-DEC-23 | BT-131 | Invoice line net amount | 2 |
+| BR-DEC-24 | BT-136 | Invoice line allowance amount | 2 |
+| BR-DEC-25 | BT-137 | Invoice line allowance base amount | 2 |
+| BR-DEC-27 | BT-141 | Invoice line charge amount | 2 |
+| BR-DEC-28 | BT-142 | Invoice line charge base amount | 2 |
+
+Les règles ne définissent pas de contrôle BR-DEC analogue pour BT-146 Unit Price Amount, BT-129 Quantity, BT-119 VAT rate ou MultiplierFactorNumeric : ces champs relèvent des types sémantiques sans limite de décimales.
+
+La liste ci-dessus ne signifie pas que tous ces éléments sont représentés par le modèle actuel. BT-111 et BT-114 sont absents ; plusieurs montants de ligne et totaux ont une représentation partielle ou reconstruite.
+
+#### 11.14.3 Comportement des classes PHP
+
+| Classe / champ | Comportement constaté | Conséquence |
+|---|---|---|
+| InvoiceLine.quantity | Stocké tel quel après contrôle > 0 ; pas d'arrondi dans le modèle | Conforme au type Quantity, mais l'export et les rendus doivent conserver cette précision |
+| InvoiceLine.unitPrice | Stocké tel quel après contrôle >= 0 ; pas d'arrondi dans le modèle | Conforme au type Unit Price Amount dans le modèle |
+| InvoiceLine.vatRate | Stocké tel quel ; contrôle de catégorie et du signe / zéro seulement pour certaines catégories | Aucune limite de précision appliquée, ce qui est approprié pour Percentage ; les règles de catégorie restent incomplètes |
+| InvoiceLine.calculate() | round(quantity × unitPrice, 2), puis addition / soustraction des remises et majorations arrondies à 2, et round du BT-131 final à 2 | L'arrondi du BT-131 est aligné avec §9 et §10.2.2 ; les composantes de ligne sont arrondies séparément selon la spec |
+| AllowanceCharge.amount | Le constructeur affecte round(amount, 2) | Les valeurs >2 décimales sont normalisées silencieusement, au lieu d'être identifiées comme violation BR-DEC |
+| AllowanceCharge.baseAmount | Le constructeur affecte round(baseAmount, 2) | Même problème pour BT-93 / BT-100 / BT-137 / BT-142 |
+| AllowanceCharge.multiplierFactorNumeric | Stocké tel quel après contrôle 0..100 | Correct pour le type Percentage ; l'export doit préserver plus de deux décimales |
+| AllowanceCharge.vatRate | Stocké tel quel | Correct du point de vue du nombre de décimales ; règles de catégorie à valider séparément |
+| VatBreakdown.taxableAmount | Le constructeur arrondit à deux décimales ; addAmount() arrondit aussi le cumul | Les valeurs source BT-116 dépassant deux décimales sont perdues dès la création de l'objet |
+| VatBreakdown.taxAmount | Le constructeur arrondit à deux décimales ; addAmount() arrondit aussi ; setTaxAmount() stocke la valeur reçue directement | Les objets importés perdent la précision déclarée dans le constructeur, mais une affectation ultérieure peut contourner la normalisation |
+| VatBreakdown.rate | Stocké tel quel | Type Percentage ; pas de limite de décimales à appliquer |
+| InvoiceBase.prepaidAmount | setPrepaidAmount() stocke directement la valeur, sans contrôle de précision ni arrondi | BT-113 peut contenir plus de deux décimales dans l'objet ; l'export la tronque ensuite à deux |
+| Totaux calculés dans InvoiceBase | Les sommes, BT-109, BT-110, BT-112 et BT-115 sont arrondis à deux décimales | Les formules sont en grande partie alignées sur les montants comptables ; PayableRoundingAmount BT-114 reste absent du modèle et du calcul |
+| InvoiceBase.importedTotals | Les valeurs XML sont converties en float et stockées telles quelles | Le conteneur conserve le nombre numérique avant restauration, mais pas le lexème XML original ni son nombre exact de décimales |
+
+#### 11.14.4 Comportement de l'import XML
+
+L'importeur ne vérifie pas actuellement le nombre de décimales des valeurs XML avant conversion en float.
+
+1. **Remises / majorations document et ligne** : loadAllowanceCharges() et la boucle des AllowanceCharge de loadInvoiceLines() convertissent Amount et BaseAmount en float, puis construisent un AllowanceCharge. Le constructeur arrondit immédiatement Amount / BaseAmount à deux décimales. Aucune anomalie de précision BR-DEC n'est créée.
+2. **Ventilations TVA** : loadDeclaredVatBreakdown() convertit TaxableAmount / TaxAmount en float, puis construit VatBreakdown. Le constructeur arrondit BT-116 / BT-117 avant que setImportedVatBreakdown() ne sauvegarde les ventilations déclarées. La valeur XML originale excédant deux décimales est donc déjà perdue au moment où le mécanisme de conservation lenient la reçoit.
+3. **Montant net de ligne** : loadInvoiceLines() compare round(declaredLineAmount, 2) et round(line->getLineAmount(), 2). Une différence due uniquement à une troisième décimale peut disparaître dans cette comparaison ; aucun warning BR-DEC n'est ajouté. En mode lenient, la Reflection ne restaure le BT-131 source que si les valeurs diffèrent après cet arrondi.
+4. **Totaux de l'en-tête** : loadDeclaredTotals() convertit les champs en float. checkImportedTotals() calcule ensuite round(abs(declared - calcValue), 2). Un écart inférieur à un demi-centime peut devenir 0.00 et ne déclencher aucun warning ; cette comparaison d'écart n'est pas un contrôle du nombre de décimales déclaré.
+5. Le chemin strict ne dispose pas non plus de contrôle lexical / BR-DEC explicite avant les conversions en float ; certains montants sont donc normalisés par les constructeurs sans que le strict mode lève une erreur.
+
+Conséquence particulière pour le mode lenient : le mécanisme introduit pour préserver les totaux et ventilations déclarés ne peut pas préserver fidèlement une valeur monétaire XML avec trop de décimales si son constructeur l'a déjà arrondie. Il ne signale pas nécessairement cette anomalie non plus. Le futur contrôle de précision doit donc être exécuté avant normalisation et ne doit pas être confondu avec le warning sur l'écart arithmétique.
+
+#### 11.14.5 Comportement de l'export XML
+
+| Élément exporté | Méthode / format actuel | Conformité du formatage |
+|---|---|---|
+| BT-131, BT-92, BT-93, BT-99, BT-100, BT-107 à BT-117 et autres Amount exportés via addAmountElement() | number_format(amount, 2, '.', '') | Deux décimales : adapté aux Amount si la valeur source a été préalablement contrôlée ; sinon le formatage masque une valeur interne hors précision |
+| BT-146 — PriceAmount | Appel à addAmountElement() | **Erreur** : Unit Price Amount n'a pas de limite à deux décimales ; un prix 0.123456 est exporté 0.12 et peut changer le calcul de ligne |
+| BT-119 — VAT rate sur TaxSubtotal | number_format(rate, 2, '.', '') | **Erreur** : Percentage n'a pas de limite à deux décimales ; taux à précision supérieure tronqué |
+| BT-152 — VAT rate dans ClassifiedTaxCategory | number_format(rate, 2, '.', '') | **Erreur** : même perte de précision pour le taux de ligne |
+| BT-96 / BT-103 — VAT rate des remises / majorations | number_format(rate, 2, '.', '') | **Erreur** : même perte de précision pour le taux TVA des groupes AllowanceCharge |
+| MultiplierFactorNumeric | number_format(multiplierFactorNumeric, 2, '.', '') au niveau document et ligne | **Erreur** : Percentage sans limite décimale ; un facteur 12.3456 est exporté 12.35 |
+| BT-129 — InvoicedQuantity | (string) quantity | Pas de formatage fixe à deux décimales dans XmlExporter ; ce comportement conserve normalement la précision du float, sous réserve de la représentation PHP |
+| BT-149 — BaseQuantity | Non modélisé / non exporté | Écart structurel déjà recensé en section 11.10 ; ne pas compenser en arrondissant le prix unitaire |
+
+**Important :** l'appel à addAmountElement() est correct pour les champs de type Amount, mais incorrect pour BT-146. Il faudra soit un helper distinct pour Unit Price Amount, soit un paramètre explicitant le type sémantique ; ne pas changer globalement addAmountElement(), car les autres usages ont bien besoin du format monétaire à deux décimales.
+
+Pour les pourcentages, supprimer le formatage fixe à deux décimales ou appliquer un formatage qui supprime uniquement les zéros non significatifs, sans perdre les chiffres significatifs du float. Le choix technique devra également tenir compte de la représentation des nombres PHP et de la nécessité d'un round-trip stable.
+
+#### 11.14.6 Tests manquants et stratégie recommandée
+
+Aucun test ciblant BR-DEC-01…28, la précision de Unit Price Amount ou la précision des pourcentages n'a été retrouvé dans la première passe des tests Unit / Integration et de RoundTripTest.php.
+
+Tests à ajouter dans un lot fonctionnel ultérieur :
+
+- **Montants valides** : accepter et round-tripper 1, 1.2 et 1.23 pour les champs Amount.
+- **BR-DEC positifs/négatifs** : vérifier chacun des groupes de montants listés en 11.14.2 avec une valeur à trois décimales ; strict doit rejeter / signaler la violation, lenient doit produire une anomalie tout en gardant la valeur source récupérable conformément au contrat de récupération défini.
+- **AllowanceCharge** : injecter Amount et BaseAmount avec trois décimales, vérifier qu'aucun arrondi silencieux ne se produit avant le diagnostic.
+- **TaxSubtotal** : injecter TaxableAmount et TaxAmount avec trois décimales, vérifier que les valeurs déclarées restent inspectables après ImportWarningException.
+- **InvoiceLine** : injecter LineExtensionAmount avec trois décimales et vérifier que la comparaison ne se contente pas d'arrondir les deux côtés avant de conclure.
+- **Totaux** : déclarer BT-106/107/108/109/110/112/113/114/115 avec trop de décimales ; ne pas laisser checkImportedTotals() masquer la violation au moyen d'un diff arrondi.
+- **Unit Price Amount** : exporter et réimporter des valeurs comme 0.123456 et 123.456789, en contrôlant la valeur textuelle de cbc:PriceAmount et le montant net de ligne.
+- **Percentage** : exporter / réimporter des taux 5.5555 ou 21.125 pour BT-119 / BT-152 et des MultiplierFactorNumeric 12.3456 ; aucun de ces champs ne doit être tronqué à deux décimales.
+- **Quantity** : quantité 1.2345 ; vérifier que l'XML et les calculs conservent la précision.
+- **Lenient** : un dépassement de précision doit être distingué d'un écart de calcul. Préserver la valeur XML brute / numérique autant que possible et émettre un warning dédié, sans remplacer silencieusement le contenu source.
+
+Recommandation d'architecture à étudier avant de coder :
+- valider la chaîne XML brute / le nombre de décimales avant cast float ;
+- ne pas utiliser uniquement float si la conservation exacte des décimales est nécessaire (une représentation décimale string ou un objet Decimal peut être nécessaire) ;
+- séparer les méthodes d'export Amount et Unit Price Amount ;
+- préserver la pleine précision des types Percentage et Quantity ;
+- conserver des tests distincts pour le calcul / arrondi des montants calculés et la validation de la précision des valeurs déclarées.
+
+
 ## 12. Observations précises sur l'importateur / exportateur
 
 ### 12.1 Répétitions : getXPathValue ne récupère que la première occurrence
@@ -1537,6 +1673,6 @@ Il faut ajouter des tests de round-trip couvrant BaseQuantity différent de 1 et
 La prochaine session doit poursuivre l'audit documentaire sans modifier le code. Les sections 11.6 à 11.11 contiennent désormais une première matrice des éléments racine, des groupes complexes et des validations. La couverture n'est pas encore exhaustive. Priorités :
 
 1. Compléter le mapping leaf-by-leaf en partant de la section 10, notamment pour TaxTotal / TaxSubtotal, LegalMonetaryTotal, AdditionalDocumentReference et leurs attributs ; ajouter pour chaque champ le BT exact, la propriété PHP, la méthode d'import et la méthode d'export.
-2. Confirmer les observations de section 11 par références de code et tests existants ; les points à reprendre en priorité sont les listes de section 11.13 et les validations contextuelles.
+2. Confirmer les observations de section 11 par références de code et tests existants ; reprendre en priorité les code lists 11.13 et les règles de précision / arrondi 11.14.
 3. Étudier les écarts de cardinalité les plus structurants : BillingReference, PaymentMeans, TaxTotal / BT-6 / BT-111, PartyIdentification, PartyTaxScheme, CommodityClassification et AdditionalItemProperty.
-4. Pour le prochain travail sur les listes : corriger d'abord la stratégie de codelist (versionnées et distinctes par usage), puis traiter séparément les écarts ISO4217, EAS, moyens de paiement, types de facture et unités. Pour les règles, poursuivre à partir des cas décrits en 11.11.1 et vérifier les règles contextuelles TVA. Ne pas modifier le mode lenient ni la source de vérité XML dans ce lot.
+4. Pour le prochain travail sur les listes : corriger d'abord la stratégie de codelist (versionnées et distinctes par usage), puis traiter séparément les écarts ISO4217, EAS, moyens de paiement, types de facture et unités. Pour les règles, poursuivre à partir des cas décrits en 11.11.1 et 11.12.1. Pour les décimales, définir comment détecter la précision excessive avant cast / arrondi, en distinguant Amount de Unit Price Amount / Percentage / Quantity. Ne pas modifier le mode lenient ni la source de vérité XML dans le lot documentaire.
