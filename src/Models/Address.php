@@ -71,33 +71,26 @@ class Address
     
     private function setStreetName(string $streetName): void
     {
-        if (!$this->validateNotEmpty($streetName)) {
-            throw new \InvalidArgumentException('L\'adresse ne peut pas être vide');
-        }
+        // BT-35 est facultatif dans le modèle Peppol générique.
         $this->streetName = $streetName;
     }
     
     private function setCityName(string $cityName): void
     {
-        if (!$this->validateNotEmpty($cityName)) {
-            throw new \InvalidArgumentException('La ville ne peut pas être vide');
-        }
+        // BT-37 est facultatif dans le modèle Peppol générique.
         $this->cityName = $cityName;
     }
     
     private function setPostalZone(string $postalZone): void
     {
-        if (!$this->validateNotEmpty($postalZone)) {
-            throw new \InvalidArgumentException('Le code postal ne peut pas être vide');
-        }
+        // BT-38 est facultatif dans le modèle Peppol générique.
         $this->postalZone = $postalZone;
     }
     
     private function setCountryCode(string $countryCode): void
     {
-        if (!$this->validateCountryCode($countryCode)) {
-            throw new \InvalidArgumentException('Code pays invalide (ISO 3166-1 alpha-2)');
-        }
+        // Conserver la valeur reçue, même invalide, afin que l'import lenient
+        // puisse la restituer et signaler l'anomalie séparément.
         $this->countryCode = strtoupper($countryCode);
     }
     
@@ -110,18 +103,8 @@ class Address
     {
         $errors = [];
         
-        if (!$this->validateNotEmpty($this->streetName)) {
-            $errors[] = 'Adresse obligatoire';
-        }
-        
-        if (!$this->validateNotEmpty($this->cityName)) {
-            $errors[] = 'Ville obligatoire';
-        }
-        
-        if (!$this->validateNotEmpty($this->postalZone)) {
-            $errors[] = 'Code postal obligatoire';
-        }
-        
+        // BT-35 (rue), BT-37 (ville) et BT-38 (code postal) sont
+        // facultatifs dans le modèle Peppol générique.
         if (!$this->validateCountryCode($this->countryCode)) {
             $errors[] = 'Code pays invalide';
         }
