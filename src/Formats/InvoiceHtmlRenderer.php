@@ -648,20 +648,18 @@ class InvoiceHtmlRenderer
         }
 
         foreach (array_filter([
-            $this->label('vat_label') => $party->getVatId(),
-            $this->label('company_id') => $party->getCompanyId(),
-            $party->getCompanyLegalForm() ? '' : null => $party->getCompanyLegalForm(),
-            '✉' => $party->getEmail(),
+            $this->label('vat_label') => $party?->getVatId(),
+            $this->label('company_id') => $party?->getCompanyId(),
+            $party?->getCompanyLegalForm() ? '' : null => $party?->getCompanyLegalForm(),
+            '✉' => $party?->getEmail(),
         ]) as $tagLabel => $tagValue) {
-            if ($tagValue) {
-                $html .= '<span class="pep-tag">'
-                    . ($tagLabel ? $this->e($tagLabel) . ' : ' : '')
-                    . $this->e($tagValue) . '</span>';
-            }
+            $html .= '<span class="pep-tag">'
+                . ($tagLabel ? $this->e($tagLabel) . ' : ' : '')
+                . $this->e($tagValue) . '</span>';
         }
 
-        if ($party->getElectronicAddress()) {
-            $ea = $party->getElectronicAddress();
+        if ($party?->getElectronicAddress()) {
+            $ea = $party?->getElectronicAddress();
             $html .= '<span class="pep-tag">'
                 . $this->label('peppol') . ' ' . $this->e($ea->getSchemeId())
                 . ' : ' . $this->e($ea->getIdentifier()) . '</span>';
