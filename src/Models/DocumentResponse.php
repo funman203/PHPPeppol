@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Peppol\\Models;
+namespace Peppol\Models;
 
 /**
  * Réponse associée à un document référencé dans ApplicationResponse (BG-2).
@@ -42,7 +42,7 @@ class DocumentResponse
     public function __construct(string $responseCode, string $referenceId, ?string $description = null)
     {
         if (trim($referenceId) === '') {
-            throw new \\InvalidArgumentException('L\'ID du document référencé ne peut pas être vide');
+            throw new \InvalidArgumentException('L\'ID du document référencé ne peut pas être vide');
         }
         $this->responseCode = $responseCode;
         $this->referenceId = $referenceId;
