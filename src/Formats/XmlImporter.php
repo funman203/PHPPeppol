@@ -622,55 +622,61 @@ class XmlImporter
         bool $strict,
         array &$anomalies
     ): void {
-        // BT-20 — Conditions de paiement : indépendantes de la présence d'un IBAN.
+        // BT-20 — Conditions de paiement : indépendantes des blocs PaymentMeans.
         $paymentTerms = self::getXPathValue($xpath, '//cac:PaymentTerms/cbc:Note');
         if ($paymentTerms !== null && $paymentTerms !== '') {
             $invoice->setPaymentTerms($paymentTerms);
         }
 
-        $iban = self::getXPathValue($xpath, '//cac:PaymentMeans/cac:PayeeFinancialAccount/cbc:ID');
-        if (!$iban) {
-            return; // Pas de compte bancaire représentable dans PaymentInfo.
-        }
+        // Chaque PaymentMeans est traité comme une unité : ses champs ne doivent
+        // jamais être assemblés avec ceux d'un autre bloc.
+        $paymentMeansNodes = self::queryNodes($xpath, '/ubl:Invoice/cac:PaymentMeans');
+        foreach ($paymentMeansNodes as $paymentMeansNode) {
+            $paymentMeansCode = self::getXPathValue($xpath, 'cbc:PaymentMeansCode', null, $paymentMeansNode);
+            $paymentRef = self::getXPathValue($xpath, 'cbc:PaymentID', null, $paymentMeansNode);
+            $iban = self::getXPathValue($xpath, 'cac:PayeeFinancialAccount/cbc:ID', null, $paymentMeansNode);
+            $bic = self::getXPathValue(
+                $xpath,
+                'cac:PayeeFinancialAccount/cac:FinancialInstitutionBranch/cbc:ID',
+                null,
+                $paymentMeansNode
+            );
 
-        $paymentMeansCode = self::getXPathValue($xpath, '//cac:PaymentMeans/cbc:PaymentMeansCode', '30');
-        $bic = self::getXPathValue(
-            $xpath,
-            '//cac:PaymentMeans/cac:PayeeFinancialAccount/cac:FinancialInstitutionBranch/cbc:ID'
-        );
-        $paymentRef = self::getXPathValue($xpath, '//cac:PaymentMeans/cbc:PaymentID');
-
-        try {
-            $paymentInfo = new PaymentInfo($paymentMeansCode ?? '30', $iban, $bic, $paymentRef, $paymentTerms);
-            $invoice->setPaymentInfo($paymentInfo);
-            if ($paymentTerms) {
-                $invoice->setPaymentTerms($paymentTerms);
-            }
-        } catch (\InvalidArgumentException $e) {
-            if ($strict) {
-                throw $e;
-            }
-
-            // Mode lenient : charge le BIC brut sans validation
-            try {
-                $paymentInfo = PaymentInfo::withRawBic(
-                    $paymentMeansCode ?? '30',
-                    $iban,
-                    $bic,
-                    $paymentRef,
-                    $paymentTerms
-                );
-                $invoice->setPaymentInfo($paymentInfo);
-                if ($paymentTerms) {
-                    $invoice->setPaymentTerms($paymentTerms);
+            if ($paymentMeansCode === null || $paymentMeansCode === '') {
+                $message = 'BG-16 : bloc PaymentMeans sans code de moyen de paiement (BT-81).';
+                if ($strict) {
+                    throw new \InvalidArgumentException($message);
                 }
-                $anomalies[] = sprintf(
-                    'Paiement : BIC invalide « %s » chargé tel quel — %s',
-                    $bic ?? '',
-                    $e->getMessage()
-                );
-            } catch (\Exception $e2) {
-                $anomalies[] = 'Bloc paiement ignoré : ' . $e2->getMessage();
+                $anomalies[] = $message;
+                continue;
+            }
+
+            try {
+                $paymentInfo = new PaymentInfo($paymentMeansCode, $iban, $bic, $paymentRef, $paymentTerms);
+                $invoice->addPaymentInfo($paymentInfo);
+            } catch (\InvalidArgumentException $e) {
+                if ($strict) {
+                    throw $e;
+                }
+
+                // Le mode lenient conserve le BIC brut si c'est la seule donnée invalide.
+                try {
+                    $paymentInfo = PaymentInfo::withRawBic(
+                        $paymentMeansCode,
+                        $iban,
+                        $bic,
+                        $paymentRef,
+                        $paymentTerms
+                    );
+                    $invoice->addPaymentInfo($paymentInfo);
+                    $anomalies[] = sprintf(
+                        'Paiement : BIC invalide « %s » chargé tel quel — %s',
+                        $bic ?? '',
+                        $e->getMessage()
+                    );
+                } catch (\Exception $e2) {
+                    $anomalies[] = 'Bloc paiement ignoré : ' . $e2->getMessage();
+                }
             }
         }
     }
