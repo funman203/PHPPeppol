@@ -123,7 +123,11 @@ class ApplicationResponseExporter
             }
             $lineResponse->appendChild($lineAnswer);
             $lineReference = $dom->createElementNS(self::NS_CAC, 'cac:LineReference');
-            $this->addCbc($dom, $lineReference, 'LineID', $line['lineId']);
+            $lineId = $line['lineId'];
+            if ($lineId === null || trim($lineId) === '') {
+                throw new \\InvalidArgumentException('LineID requis pour exporter un LineResponse');
+            }
+            $this->addCbc($dom, $lineReference, 'LineID', $lineId);
             $lineResponse->appendChild($lineReference);
             $drElement->appendChild($lineResponse);
         }
