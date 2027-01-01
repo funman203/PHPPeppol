@@ -13,12 +13,15 @@ class ExternalDocumentReference
 {
     public function __construct(
         private string $uri,
-        private ?string $id = null,
+        private string $id,
         private ?string $description = null,
         private ?string $documentType = null
     ) {
         if (trim($this->uri) === '') {
             throw new \InvalidArgumentException("L'URI du document externe ne peut pas être vide.");
+        }
+        if (trim($this->id) === '') {
+            throw new \InvalidArgumentException("L'identifiant du document externe ne peut pas être vide.");
         }
     }
 
@@ -27,7 +30,7 @@ class ExternalDocumentReference
         return $this->uri;
     }
 
-    public function getId(): ?string
+    public function getId(): string
     {
         return $this->id;
     }
@@ -43,7 +46,7 @@ class ExternalDocumentReference
     }
 
     /**
-     * @return array{id: ?string, uri: string, description: ?string, documentType: ?string}
+     * @return array{id: string, uri: string, description: ?string, documentType: ?string}
      */
     public function toArray(): array
     {
