@@ -507,9 +507,9 @@ Les contrôles suivants sont des candidats prioritaires, car la règle officiell
 - **BR-CO-25 ne s'applique plus à la cible 3.0.22** : cette règle a été retirée des artefacts EN 16931 1.3.16 publiés avec la release 3.0.21, baseline reprise par 3.0.22-hotfix. Ce n'est donc pas un contrôle manquant dans PHPPeppol pour cette version. Ne pas l'ajouter au validateur PHP. La perte possible de BT-20 lors de certains imports reste néanmoins un défaut de conservation des données, indépendant de cette règle.
 - **BR-CO-26** : au moins l'un des identifiants Seller BT-29, BT-30 ou BT-31 doit être fourni. L'objet Party possède companyId / vatId, mais cette condition transversale n'est pas vérifiée par InvoiceBase::validate().
 - **BR-CO-18** : une facture doit contenir au moins une ventilation TVA BG-23. InvoiceBase::validate() valide les ventilations présentes mais ne vérifie pas explicitement que la collection est non vide.
-- **BR-CO-19 / BR-CO-20** : si une période de facture ou de ligne est utilisée, au moins une date de début ou de fin doit être fournie. Vérifier les setters actuels et ajouter des tests d'objet/XML.
-- **BR-CO-21 / BR-CO-22** : les remises/majorations document doivent comporter une raison ou un code raison. AllowanceCharge::validate() ne contrôle pas cette présence.
-- **BR-CO-23 / BR-CO-24** : les remises/majorations de ligne doivent comporter une raison ou un code raison. InvoiceLine::validate() ne valide pas récursivement lineAllowanceCharges, et AllowanceCharge::validate() ne contrôle pas la présence d'une raison.
+- **BR-CO-19** : si BG-14 est utilisé, BT-73 ou BT-74 doit être fourni ; si les deux dates sont absentes, BT-8 / DescriptionCode peut exister seul. Le contrôle officiel teste StartDate ou EndDate, ou DescriptionCode seul lorsque les deux dates manquent. Le modèle ne possède pas BT-8 / DescriptionCode et ne vérifie pas explicitement cette règle. **BR-CO-20** : si BG-26 est utilisé sur une ligne, BT-134 ou BT-135 doit être fourni. setLinePeriod() accepte actuellement null/null et InvoiceLine::validate() ne contrôle pas le groupe.
+- **BR-CO-21 / BR-CO-22** : chaque remise / majoration au niveau document doit contenir un motif texte ou un code motif, ou les deux. AllowanceCharge::validate() ne contrôle pas cette présence.
+- **BR-CO-23 / BR-CO-24** : chaque remise / majoration au niveau ligne doit contenir un motif texte ou un code motif, ou les deux. InvoiceLine::validate() ne valide pas récursivement lineAllowanceCharges, et AllowanceCharge::validate() ne contrôle pas la présence d'un motif.
 - **BR-DEC-xx** : les montants concernés doivent respecter le maximum de deux décimales. Certains constructeurs arrondissent les montants ; il faut vérifier l'ensemble des champs, notamment les montants importés et ceux restaurés du XML.
 
 Les règles PEPPOL-EN16931-R001 / R004 méritent aussi un contrôle :
@@ -620,6 +620,8 @@ La liste de modèles est une liste de départ, à compléter avec les classes ef
 | 2027-01-01 | 5 / 6 — TVA | Distinction normative BT-120 (texte) / BT-121 (code) vérifiée ; comportement d'import/export/validation de VatBreakdown documenté, avec écarts BR-CL-22 et règles de catégories | Vérifier la liste VATEX complète et les règles contextuelles ; BR-CO-25 retirée des contrôles cibles 3.0.22 |
 | 2027-01-01 | 5 — Listes de codes | Comparaison statique des constantes et du chapitre 12 Peppol 3.0.22 : 17 devises locales, 13 moyens de paiement, 18 schemes EAS, types de facture réduits, MIME non alignés, 119 doublons bruts dans UNIT_CODES ; distinctions VAT category B / A-deviation documentées | Faire le diff exhaustif des listes et définir quelles listes doivent être versionnées / partagées |
 | 2027-01-01 | 5 — Unités | Rapprochement de UNIT_CODES avec la règle BR-CL-23 : seuls des codes Rec. 21 non préfixés sont présents pour les unités de paquetage, les codes X requis sont absents ; 119 doublons de clés détectés | Ajouter des tests positifs / négatifs X-prefixed et reconstruire la liste source avant modification |
+| 2027-01-01 | 6 — Règles BR | Vérification des pages Peppol 3.0 : BR-CO-18 à 24 et BR-CO-26 détaillées ; BR-CO-19 autorise BT-8 seul ; BR-29/30 sont les contrôles d'ordre de dates ; corrections aux références BR-31..44 | Continuer le registre des règles de TVA par catégorie, des montants décimaux et des dépendances conditionnelles |
+
 
 
 
@@ -627,6 +629,13 @@ La liste de modèles est une liste de départ, à compléter avec les classes ef
 ---
 
 ## 9. Références
+- BR-CO-18 — présence d'au moins un VAT Breakdown : https://docs.peppol.eu/poacc/billing/3.0/rules/ubl-tc434/BR-CO-18/
+- BR-CO-19 — présence des dates de période ou BT-8 seul : https://docs.peppol.eu/poacc/billing/3.0/rules/ubl-tc434/BR-CO-19/
+- BR-CO-20 — présence d'une date de période de ligne : https://docs.peppol.eu/poacc/billing/3.0/rules/ubl-tc434/BR-CO-20/
+- BR-CO-21 / BR-CO-22 — raison de remise / majoration document : https://docs.peppol.eu/poacc/billing/3.0/rules/ubl-tc434/BR-CO-21/
+- BR-CO-23 / BR-CO-24 — raison de remise / majoration de ligne : https://docs.peppol.eu/poacc/billing/3.0/rules/ubl-tc434/BR-CO-23/
+- BR-CO-26 — identification du Seller : https://docs.peppol.eu/poacc/billing/3.0/rules/ubl-tc434/BR-CO-26/
+- BR-29 / BR-30 — cohérence des dates de période : https://docs.peppol.eu/poacc/billing/3.0/rules/ubl-tc434/
 - Peppol BIS Billing version 3.0.22, notamment chapitre 12 Code lists : https://docs.peppol.eu/poacc/billing/3.0/bis/
 - ISO 4217 code list du profil Peppol : https://docs.peppol.eu/poacc/billing/3.0/codelist/ISO4217/
 - UNCL 5305 VAT categories : https://docs.peppol.eu/poacc/billing/3.0/codelist/UNCL5305/
@@ -1129,9 +1138,9 @@ Cette section distingue quatre comportements qui ne doivent pas être confondus 
 | BT-29 / BT-30 / BT-31 identifiants Seller | companyId / vatId peuvent être présents et leur format partiellement contrôlé | BR-CO-26, BR-CL-11, règles nationales d'identification | Absence de règle transversale « au moins un identifiant vendeur » ; pas de schemeID conservé/validé pour tous les identifiants |
 | BT-10 / BT-13 référence acheteur ou commande | Champs indépendants, tous deux optionnels | PEPPOL-EN16931-R003 | La condition « au moins l'un des deux » n'est pas validée |
 | BT-9 / BT-20 échéance / conditions | Date d'échéance vérifiée si elle est définie ; conditions de paiement champ texte | Pas de BR-CO-25 dans EN 16931 1.3.16 / Peppol 3.0.22 | Pas de contrôle conditionnel attendu pour cette version ; BT-20 est néanmoins perdu dans certains imports sans IBAN (défaut de conservation des données, cf. section 11.6) |
-| BG-20 / BG-21 AllowanceCharge document | AllowanceCharge::validate() contrôle montant non négatif, catégorie, présence de base si pourcentage et cohérence base × taux | BR-CO-21 / BR-CO-22, BR-CO-33 à BR-CO-40, règles décimales | Contrôles métier partiels ; raison ou code raison obligatoire non vérifié |
-| BG-27 / BG-28 AllowanceCharge ligne | InvoiceLine contient une collection, mais InvoiceLine::validate() ne l'inspecte pas | BR-CO-23 / BR-CO-24, BR-41 à BR-44 | Les raisons obligatoires ne sont pas vérifiées ; validation récursive manquante |
-| BG-23 TaxSubtotal / BT-120 / BT-121 | VatBreakdown conserve le code BT-121 uniquement ; aucun champ pour le texte BT-120 | Import lit TaxExemptionReasonCode ; TaxExemptionReason est ignoré | Export écrit BT-121 puis reconstruit BT-120 depuis la description VATEX locale | VatBreakdown::validate() exige un code pour E/AE/K/G/O, sans valider l'appartenance VATEX ; InvoiceLine::setVatExemptionReason() vérifie le code via VAT_EXEMPTION_REASONS | Partiel : BR-CL-22 non garanti sur les objets VatBreakdown importés ; règles de présence/interdiction/correspondance selon catégorie incomplètes |
+| BG-20 / BG-21 AllowanceCharge document | AllowanceCharge::validate() contrôle montant non négatif, catégorie, présence de base si pourcentage et cohérence base × taux | BR-CO-21 / BR-CO-22 ; BR-31/32/33 et BR-36/37/38 ; BR-DEC-01/02/05/06 | Contrôles métier partiels ; raisons obligatoires et limites décimales non garanties |
+| BG-27 / BG-28 AllowanceCharge ligne | InvoiceLine contient une collection, mais InvoiceLine::validate() ne l'inspecte pas | BR-CO-23 / BR-CO-24 ; BR-41 à BR-44 | Les montants et raisons requis ne sont pas validés récursivement ; validation de liste des codes motif également absente |
+| BG-23 TaxSubtotal / BT-120 / BT-121 | VatBreakdown stocke le code BT-121 ; le texte BT-120 n'est pas représenté ; l'import ignore TaxExemptionReason et l'export reconstruit le texte | BR-CL-22 ; BR-*-10 selon catégorie | Validation de code seulement dans le setter InvoiceLine ; pas de contrôle général dans VatBreakdown ; règles de présence/interdiction/correspondance incomplètes |
 | BT-110 / BT-112 / BT-115 totaux | calculateTotals() calcule TVA globale, TTC et payable ; validate() ne vérifie que taxExclusiveAmount != 0 quand des lignes existent | BR-CO-14 / BR-CO-15 / BR-CO-16 | Les calculs existent, mais validate() ne vérifie pas ces formules sur les valeurs actives |
 | BT-109 total HT | calculateTotals() applique somme lignes - remises + majorations ; validate() utilise le code BR-CO-13 pour un simple test sentinelle | BR-CO-10 à BR-CO-13 | Le calcul est présent ; la validation normative de la formule ne l'est pas |
 | Totaux lors de l'import lenient | checkImportedTotals() compare plusieurs totaux XML globaux et ventilations aux résultats recalculés | BR-CO-10 à BR-CO-17 selon les champs chargés | Mécanisme de warning utile mais différent d'une validation Schematron ; certains champs (BT-107 / 108, BT-114) ne sont pas chargés individuellement |
@@ -1168,6 +1177,50 @@ Une fois les mappings confirmés, les premiers contrôles PHP candidats sont :
 
 Ces candidats doivent être testés séparément des validations de confort déjà présentes. Il faudra également décider quelles règles nationales ou dépendantes du pays sont implémentées en PHP et lesquelles restent dans le Schematron officiel.
 
+
+
+
+### 11.11.1 Périodes, remises / majorations et règles BR-CO-18 à BR-CO-26
+
+Les règles ci-dessous ont été vérifiées sur les pages officielles Peppol BIS Billing 3.0 « May 2026 Release », qui fournit le socle normatif repris par la version 3.0.22-hotfix pour ces règles. Elles doivent être rapprochées des changements de version dans le cadre de l'audit final.
+
+| Règle | Exigence normative exacte | Implémentation PHP observée | Évaluation |
+|---|---|---|---|
+| BR-CO-18 | Une Invoice doit contenir au moins un TaxSubtotal (BG-23) : existence de cac:TaxTotal/cac:TaxSubtotal | InvoiceBase::validate() valide les ventilations présentes mais ne vérifie pas explicitement que la collection en contient au moins une | Contrôle explicite absent. calculateTotals() crée normalement une ventilation par ligne / catégorie, mais cela ne remplace pas une validation des valeurs actives ou importées |
+| BR-CO-19 | Si BG-14 est utilisé, BT-73 ou BT-74 doit exister ; si les deux sont absents, BT-8 / DescriptionCode peut exister seul | setInvoicePeriod(?string $startDate, ?string $endDate) accepte null/null ; pas de BT-8 / DescriptionCode dans le modèle ; l'export omet InvoicePeriod si les deux dates sont nulles | La voie d'API actuelle ne produit pas de groupe vide à l'export, mais ne permet pas de représenter le cas DescriptionCode seul. L'importeur ne lit pas DescriptionCode ; un document source qui l'utilise perd donc BT-8 |
+| BR-CO-20 | Si BG-26 / InvoiceLine/InvoicePeriod est utilisé, BT-134 ou BT-135 doit exister | InvoiceLine::setLinePeriod() accepte null/null ; InvoiceLine::validate() ne contrôle pas les dates de période ; exporteur omet le groupe si les deux dates sont nulles | Pas de contrôle d'objet explicite. L'exporteur évite le groupe vide, mais l'import d'un groupe présent sans date n'est pas conservé comme anomalie dédiée |
+| BR-CO-21 | Chaque remise document (BG-20) doit contenir BT-97 ou BT-98, ou les deux | AllowanceCharge::validate() ne contrôle ni reason ni reasonCode | Contrôle absent |
+| BR-CO-22 | Chaque majoration document (BG-21) doit contenir BT-104 ou BT-105, ou les deux | Même validateur AllowanceCharge ; aucune obligation de motif | Contrôle absent |
+| BR-CO-23 | Chaque remise de ligne (BG-27, ChargeIndicator=false) doit contenir BT-139 ou BT-140, ou les deux | InvoiceLine::validate() n'appelle pas validate() sur lineAllowanceCharges ; AllowanceCharge::validate() n'exige pas de motif | Contrôle absent à deux niveaux : absence de validation récursive et absence de règle dans AllowanceCharge |
+| BR-CO-24 | Chaque majoration de ligne (BG-28, ChargeIndicator=true) doit contenir BT-144 ou BT-145, ou les deux | Même absence de validation récursive et d'obligation de motif | Contrôle absent |
+| BR-CO-26 | Seller doit avoir au moins un BT-29, BT-30 ou BT-31. Un PartyIdentification avec schemeID=SEPA ne satisfait pas à lui seul la règle | Party expose un companyId et un vatId simples, sans collection d'identifiants / schemes ; InvoiceBase::validate() appelle Party::validate() sans imposer l'un de ces identifiants | Contrôle absent et modèle partiellement insuffisant pour reproduire exactement la condition, notamment l'exception SEPA |
+
+#### Attention aux familles d'identifiants de règles
+
+Les règles BR-CO-21 à BR-CO-24 sont les règles de cohérence communes portant sur l'obligation de motif. Dans le tableau de règles UBL, des règles de cardinalité / présence voisines utilisent aussi les identifiants BR-31 à BR-44 :
+- BR-31 / BR-32 : montant et catégorie TVA d'une remise document ;
+- BR-33 : motif ou code motif d'une remise document ;
+- BR-36 / BR-37 : montant et catégorie TVA d'une majoration document ;
+- BR-38 : motif ou code motif d'une majoration document ;
+- BR-41 / BR-42 : montant et motif d'une remise de ligne ;
+- BR-43 / BR-44 : montant et motif d'une majoration de ligne.
+
+Ne pas transformer ces identifiants en BR-CO-33, etc. : ce sont des familles de règles distinctes dans les tables officielles. L'audit final devra garder les deux références lorsqu'elles sont toutes deux pertinentes, et vérifier leurs tests exacts.
+
+Autres règles de période à rattacher :
+- BR-29 : si BT-73 et BT-74 sont tous deux présents, BT-74 doit être supérieur ou égal à BT-73. Le setter InvoiceBase vérifie actuellement cette relation.
+- BR-30 : si BT-134 et BT-135 sont tous deux présents, BT-135 doit être supérieur ou égal à BT-134. Le setter InvoiceLine vérifie actuellement cette relation, mais sa validation de date est moins stricte que validateDate() (elle ne vérifie pas le round-trip exact du format).
+
+Tests à prévoir :
+- BG-14 contenant uniquement DescriptionCode (support futur BT-8) ;
+- BG-14 vide importé depuis XML ;
+- BG-26 vide importé depuis XML ;
+- périodes avec seulement StartDate, seulement EndDate, puis les deux ;
+- remise document sans raison, avec raison texte seule, code seul, puis les deux ;
+- majoration document dans les mêmes variantes ;
+- remise et majoration ligne dans les mêmes variantes, en vérifiant que InvoiceLine::validate() agrège bien les erreurs des enfants ;
+- VAT breakdown vide avec des totaux actifs non nuls ;
+- Seller avec uniquement PartyIdentification@schemeID=SEPA, puis avec un identifiant éligible BT-29 / BT-30 / BT-31.
 
 
 ### 11.12 Motifs d'exonération TVA : distinction BT-120 / BT-121
@@ -1352,7 +1405,7 @@ Il faut ajouter des tests de round-trip couvrant BaseQuantity différent de 1 et
 | 3 — Import XML | Première passe des groupes racine et sous-groupes Party / Payment / InvoiceLine effectuée | Compléter Tax, LegalMonetaryTotal, documents joints et chaque attribut ; ajouter tests pour les occurrences répétables |
 | 4 — Export XML | Première passe des groupes racine et sous-groupes Party / Payment / InvoiceLine effectuée | Compléter Tax, LegalMonetaryTotal, documents joints et vérifier ordre / cardinalités / attributs |
 | 5 — Validation des valeurs | Matrice des principales listes ajoutée en 11.13 ; écarts démontrés pour ISO4217, UNCL4461, EAS, UNCL1001, MIME et unités ; VATEX/ICD et autres listes restent à diff exhaustif | Finaliser les diffs versionnés et compléter les contrôles contextuels / checksums |
-| 6 — Règles EN 16931 / Peppol / UBL.BE | Première matrice des écarts de validate() ajoutée ; règles prioritaires R003, R010/R020, BR-CO-13 à 17, 18 à 26 identifiées | Compléter le registre exhaustif, distinguer règles générales et nationales et relier chaque règle à des tests positifs / négatifs |
+| 6 — Règles EN 16931 / Peppol / UBL.BE | Matrice des règles de calcul, référence acheteur, endpoint, VAT breakdown, périodes, allowances/charges et identifiant Seller détaillée en 11.11 / 11.11.1 | Compléter les règles restantes, vérifier les identifiants de règle et couvrir les règles spécifiques de catégorie TVA / pays |
 | 7 — XSD / Schematron / PHP | Première vérification du dépôt effectuée : pas de validateur XSD/Schematron actif confirmé ; seuls validate() PHP et des tests XPath sont présents | Décider de l'architecture et du référentiel d'artefacts ; éventuellement vérifier l'historique Git |
 | 8 — Plan d'implémentation | Non commencé | Attendre la fin de l'audit |
 
@@ -1373,4 +1426,4 @@ La prochaine session doit poursuivre l'audit documentaire sans modifier le code.
 1. Compléter le mapping leaf-by-leaf en partant de la section 10, notamment pour TaxTotal / TaxSubtotal, LegalMonetaryTotal, AdditionalDocumentReference et leurs attributs ; ajouter pour chaque champ le BT exact, la propriété PHP, la méthode d'import et la méthode d'export.
 2. Confirmer les observations de section 11 par références de code et tests existants ; les points à reprendre en priorité sont les listes de section 11.13 et les validations contextuelles.
 3. Étudier les écarts de cardinalité les plus structurants : BillingReference, PaymentMeans, TaxTotal / BT-6 / BT-111, PartyIdentification, PartyTaxScheme, CommodityClassification et AdditionalItemProperty.
-4. Pour le prochain travail sur les listes : corriger d'abord la stratégie de codelist (versionnées et distinctes par usage), puis traiter séparément les écarts ISO4217, EAS, moyens de paiement, types de facture et unités. Ne pas modifier le mode lenient ni la source de vérité XML dans ce lot.
+4. Pour le prochain travail sur les listes : corriger d'abord la stratégie de codelist (versionnées et distinctes par usage), puis traiter séparément les écarts ISO4217, EAS, moyens de paiement, types de facture et unités. Pour les règles, poursuivre à partir des cas décrits en 11.11.1 et vérifier les règles contextuelles TVA. Ne pas modifier le mode lenient ni la source de vérité XML dans ce lot.
