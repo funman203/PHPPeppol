@@ -489,6 +489,27 @@ class InvoiceHtmlRenderer
                 $html .= '<div style="margin-top:32px">';
                 $html .= '<div class="pep-section-title">' . $l('attachments') . '</div>';
                 foreach ($docs as $doc) {
+                    if ($doc instanceof \\Peppol\\Models\\ExternalDocumentReference) {
+                        $html .= '<div class="pep-attachment-block">';
+                        $html .= '<div class="pep-attachment-header">';
+                        $html .= '<span class="pep-attachment-icon">🔗</span>';
+                        $html .= '<span class="pep-attachment-name">' . $this->e($doc->getId()) . '</span>';
+                        if ($doc->getDescription()) {
+                            $html .= '<span class="pep-muted" style="font-size:12px;margin-left:12px">'
+                                . $this->e($doc->getDescription()) . '</span>';
+                        }
+                        $uri = $doc->getUri();
+                        if (preg_match('/^https?:\\/\\//i', $uri) === 1) {
+                            $html .= '<a class="pep-attachment-dl" href="' . $this->e($uri)
+                                . '" target="_blank" rel="noopener noreferrer">↗ Ouvrir le document</a>';
+                        } else {
+                            $html .= '<span class="pep-muted" style="font-size:12px;margin-left:auto">'
+                                . $this->e($uri) . '</span>';
+                        }
+                        $html .= '</div></div>';
+                        continue;
+                    }
+
                     $html .= '<div class="pep-attachment-block">';
 
                     // En-tête de la pièce jointe
