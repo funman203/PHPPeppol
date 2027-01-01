@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace Peppol\\Models;
+namespace Peppol\Models;
 
-use Peppol\\Core\\InvoiceBase;
+use Peppol\Core\InvoiceBase;
 
 /**
  * Modèle commun des transactions Peppol Invoice Response et Message Level Response.
@@ -42,11 +42,11 @@ class ApplicationResponse
         string $profileId = self::PROFILE_IMR
     ) {
         if (trim($id) === '') {
-            throw new \\InvalidArgumentException('L\'ID de l\'ApplicationResponse ne peut pas être vide');
+            throw new \InvalidArgumentException('L\'ID de l\'ApplicationResponse ne peut pas être vide');
         }
-        $date = \\DateTimeImmutable::createFromFormat('!Y-m-d', $issueDate);
+        $date = \DateTimeImmutable::createFromFormat('!Y-m-d', $issueDate);
         if ($date === false || $date->format('Y-m-d') !== $issueDate) {
-            throw new \\InvalidArgumentException('Format de date invalide (YYYY-MM-DD attendu)');
+            throw new \InvalidArgumentException('Format de date invalide (YYYY-MM-DD attendu)');
         }
         $this->id = $id;
         $this->issueDate = $issueDate;
