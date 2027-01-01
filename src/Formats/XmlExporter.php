@@ -316,6 +316,34 @@ class XmlExporter
             $additionalDoc->appendChild($attachment);
             $invoice->appendChild($additionalDoc);
         }
+
+        foreach ($this->invoice->getExternalDocumentReferences() as $reference) {
+            $additionalDoc = $xml->createElementNS(
+                'urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2',
+                'cac:AdditionalDocumentReference'
+            );
+
+            $this->addElement($xml, $additionalDoc, 'cbc:ID', $reference->getId());
+            if ($reference->getDocumentType() !== null) {
+                $this->addElement($xml, $additionalDoc, 'cbc:DocumentTypeCode', $reference->getDocumentType());
+            }
+            if ($reference->getDescription() !== null) {
+                $this->addElement($xml, $additionalDoc, 'cbc:DocumentDescription', $reference->getDescription());
+            }
+
+            $attachment = $xml->createElementNS(
+                'urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2',
+                'cac:Attachment'
+            );
+            $externalReference = $xml->createElementNS(
+                'urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2',
+                'cac:ExternalReference'
+            );
+            $this->addElement($xml, $externalReference, 'cbc:URI', $reference->getUri());
+            $attachment->appendChild($externalReference);
+            $additionalDoc->appendChild($attachment);
+            $invoice->appendChild($additionalDoc);
+        }
     }
 
     // =========================================================================

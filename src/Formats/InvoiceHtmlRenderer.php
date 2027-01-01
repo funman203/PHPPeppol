@@ -107,6 +107,7 @@ class InvoiceHtmlRenderer
             'pay_code' => 'Mode de paiement',
             'pay_terms' => 'Conditions de paiement',
             'attachments' => 'Documents joints',
+            'open_document' => 'Ouvrir le document',
             'generated' => 'Document généré le',
             'at' => 'à',
             'seller_ref' => 'Réf. vendeur',
@@ -132,6 +133,7 @@ class InvoiceHtmlRenderer
             'payable' => 'TE BETALEN',
             'lines' => 'Factuurlijnen',
             'banking' => 'Bankgegevens',
+            'open_document' => 'Document openen',
             'vat_breakdown' => 'BTW-overzicht',
         ],
         'en' => [
@@ -147,6 +149,7 @@ class InvoiceHtmlRenderer
             'payable' => 'AMOUNT DUE',
             'lines' => 'Line items',
             'banking' => 'Bank details',
+            'open_document' => 'Open document',
             'vat_breakdown' => 'VAT breakdown',
         ],
     ];
@@ -485,13 +488,13 @@ class InvoiceHtmlRenderer
         // ── Pièces jointes ───────────────────────────────────────
         if ($this->showAttachments) {
             $docs = $invoice->getAttachedDocuments();
-            if (!empty($docs)) {
+            $externalReferences = $invoice->getExternalDocumentReferences();
+            if (!empty($docs) || !empty($externalReferences)) {
                 $html .= '<div style="margin-top:32px">';
                 $html .= '<div class="pep-section-title">' . $l('attachments') . '</div>';
+
                 foreach ($docs as $doc) {
                     $html .= '<div class="pep-attachment-block">';
-
-                    // En-tête de la pièce jointe
                     $html .= '<div class="pep-attachment-header">';
                     $html .= '<span class="pep-attachment-icon">📎</span>';
                     $html .= '<span class="pep-attachment-name">' . $this->e($doc->getFilename()) . '</span>';
@@ -499,13 +502,11 @@ class InvoiceHtmlRenderer
                         $html .= '<span class="pep-muted" style="font-size:12px;margin-left:12px">'
                             . $this->e($doc->getDescription()) . '</span>';
                     }
-                    // Lien de téléchargement toujours disponible
                     $dataUri = 'data:' . $doc->getMimeType() . ';base64,' . $doc->getContent();
                     $html .= '<a class="pep-attachment-dl" href="' . $dataUri . '" download="'
                         . $this->e($doc->getFilename()) . '">⬇ Télécharger</a>';
                     $html .= '</div>';
 
-                    // Prévisualisation selon le type MIME
                     if ($doc->getMimeType() === 'application/pdf') {
                         $base64 = $doc->getContent();
                         $html .= '<div class="pep-attachment-noprev">';
@@ -519,14 +520,35 @@ class InvoiceHtmlRenderer
                         $html .= '<img class="pep-attachment-preview-img" src="' . $dataUri . '" '
                             . 'alt="' . $this->e($doc->getFilename()) . '">';
                     } else {
-                        // CSV et autres — juste le lien de téléchargement, pas de preview
                         $html .= '<div class="pep-attachment-noprev pep-muted">'
                             . 'Aperçu non disponible pour ce type de fichier ('
                             . $this->e($doc->getMimeType()) . ')</div>';
                     }
-
-                    $html .= '</div>'; // .pep-attachment-block
+                    $html .= '</div>';
                 }
+
+                foreach ($externalReferences as $reference) {
+                    $uri = $reference->getUri();
+                    $displayName = $reference->getId();
+                    $html .= '<div class="pep-attachment-block">';
+                    $html .= '<div class="pep-attachment-header">';
+                    $html .= '<span class="pep-attachment-icon">🔗</span>';
+                    $html .= '<span class="pep-attachment-name">' . $this->e($displayName) . '</span>';
+                    if ($reference->getDescription()) {
+                        $html .= '<span class="pep-muted" style="font-size:12px;margin-left:12px">'
+                            . $this->e($reference->getDescription()) . '</span>';
+                    }
+                    if ($this->isSafeExternalDocumentUri($uri)) {
+                        $html .= '<a class="pep-attachment-dl" href="' . $this->e($uri)
+                            . '" target="_blank" rel="noopener noreferrer">'
+                            . $l('open_document') . ' ↗</a>';
+                    } else {
+                        $html .= '<span class="pep-muted" style="font-size:12px;margin-left:auto">'
+                            . $this->e($uri) . '</span>';
+                    }
+                    $html .= '</div></div>';
+                }
+
                 $html .= '</div>';
             }
         }
@@ -689,6 +711,20 @@ class InvoiceHtmlRenderer
             ?? self::$labels['fr'][$key]
             ?? $key
         );
+    }
+
+    /**
+     * N'autorise comme liens cliquables externes que les URI HTTP(S).
+     */
+    private function isSafeExternalDocumentUri(string $uri): bool
+    {
+        $scheme = parse_url($uri, PHP_URL_SCHEME);
+        $host = parse_url($uri, PHP_URL_HOST);
+
+        return is_string($scheme)
+            && in_array(strtolower($scheme), ['http', 'https'], true)
+            && is_string($host)
+            && $host !== '';
     }
 
     /**
