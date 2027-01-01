@@ -1724,3 +1724,29 @@ Ces écarts sont des constats de couverture, pas des demandes automatiques de d�
 4. Garder les limitations BT-6 / BT-111 (devise comptable TVA) documentées comme non prises en charge ; le cas reste rare pour les factures émises par l'utilisateur, mais peut être rencontré à l'import.
 
 Aucun changement fonctionnel n'est introduit par cette mise à jour documentaire.
+
+
+### 14.3 Attributs XML : premiers constats vérifiés dans le code
+
+| Attribut | Lecture à l'import | Écriture à l'export | Conséquence / limite |
+|---|---|---|---|
+| `currencyID` | Aucun contrôle de l'attribut n'a été repéré dans `XmlImporter` pour les montants de facture, lignes, TVA ou totaux. Les valeurs sont lues comme nombres puis converties en `float`. | Les helpers `addAmountElement()` et `addDecimalAmountElement()` écrivent systématiquement le code BT-5 (`DocumentCurrencyCode`). | Un XML dont un montant porte une devise différente ou un attribut manquant n'est pas diagnostiqué à cet endroit ; au round-trip, l'attribut est normalisé vers BT-5. Cela ne prend pas en charge BT-6 / BT-111. |
+| `unitCode` | Lu sur `InvoicedQuantity`. S'il est absent, l'import applique `C62`. Un code inconnu provoque une exception en strict ; en lenient, la ligne est conservée avec le code source via Reflection et une anomalie est ajoutée. | Réémis depuis `InvoiceLine.unitCode`. | Le code source est conservé en lenient même s'il n'appartient pas à la liste locale ; l'absence est remplacée par `C62`, donc n'est pas distinguable après import. |
+| `schemeID` | Pour `EndpointID`, lu mais remplacé par défaut par `9925` lorsqu'il manque ; un scheme inconnu est rejeté en strict et signalé/ignoré en lenient. Pour `PartyIdentification` et `PartyLegalEntity/CompanyID`, aucun scheme n'est chargé dans le modèle. Pour `StandardItemIdentification`, l'import utilise un défaut `0160` plutôt que de conserver l'attribut source. | Le scheme de `EndpointID` est émis depuis `ElectronicAddress`. Le `PartyIdentification` seller est construit depuis `companyId` sans schemeID ; `CompanyID` est également émis sans attribut. Le scheme de StandardItemIdentification est émis depuis la propriété dédiée, initialisée par défaut. | Risque de perte ou de réinterprétation des schemes source, surtout pour les identifiants d'organisation et d'article. |
+| `mimeCode` | Lu sur `EmbeddedDocumentBinaryObject`. S'il manque, ou si le type n'est pas dans la liste locale, le document est ignoré ; l'exception de construction est interceptée sans anomalie, en strict comme en lenient. | Émis depuis `AttachedDocument.mimeType`. | Une pièce jointe peut disparaître silencieusement à l'import si son MIME n'est pas accepté localement ou si filename/contenu manque. |
+| `filename` | Lu avec le binaire ; absence ou contenu Base64 invalide entraîne l'abandon silencieux de la pièce jointe. | Émis depuis `AttachedDocument.filename`. | Même risque de perte silencieuse ; pas de warning dédié repéré. |
+| `listID` / `listVersionID` | Pour `CommodityClassification/ItemClassificationCode`, `listID` est lu avec défaut `STI`; `listVersionID` n'est pas conservé. | `listID` est émis ; `listVersionID` n'est pas émis. | Le code et le listID du premier élément sont conservés, mais pas la version de liste ni les classifications répétées. |
+
+**Portée de ces constats :** il s'agit de la lecture des chemins d'import/export actuels, pas d'une validation exhaustive de tous les attributs UBL. En particulier, l'absence de lecture de `currencyID` signifie que le mode lenient ne peut actuellement pas signaler une devise incohérente si le montant numérique reste plausible.
+
+### 14.4 Point d'attention sur le mode lenient
+
+Les comportements ne sont pas uniformes :
+
+- `unitCode` inconnu : la ligne est conservée et une anomalie est ajoutée ;
+- `schemeID` invalide sur `EndpointID` : l'adresse électronique est ignorée avec anomalie ;
+- pièce jointe invalide (MIME, filename, Base64 ou contenu) : elle est ignorée sans anomalie dédiée ;
+- `currencyID` incohérent : aucun contrôle spécifique repéré ;
+- les éléments de cardinalité non représentés (BillingReference, PaymentMeans, identifiants multiples, CommodityClassification supplémentaires) sont susceptibles d'être ignorés au-delà de la première occurrence, sans anomalie dédiée.
+
+Cela confirme qu'une prochaine évolution de l'import ne doit pas seulement ajouter des propriétés : elle doit décider, cas par cas, quelles données inconnues/incohérentes doivent être conservées, signalées dans `ImportWarningException` ou rejetées en mode strict. Aucune modification fonctionnelle n'est proposée ici.
