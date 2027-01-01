@@ -106,7 +106,11 @@ class XmlExporter
         $this->addMonetaryTotals($xml, $invoice);
         $this->addInvoiceLines($xml, $invoice);
 
-        return $xml->saveXML();
+        $output = $xml->saveXML();
+        if ($output === false) {
+            throw new \RuntimeException('Impossible de sérialiser la facture UBL en XML.');
+        }
+        return $output;
     }
 
     // =========================================================================
@@ -499,7 +503,7 @@ class XmlExporter
         $invoice->appendChild($customerParty);
     }
 
-    private function addPostalAddress(\DOMDocument $xml, \DOMElement $parent, $address): void
+    private function addPostalAddress(\DOMDocument $xml, \DOMElement $parent, \Peppol\Models\Address $address): void
     {
         $postalAddress = $xml->createElementNS(
             'urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2',

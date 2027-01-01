@@ -632,9 +632,9 @@ abstract class InvoiceBase implements \JsonSerializable
      * Définit le fournisseur / vendeur
      *
      * @param Party $seller Partie vendeur (BG-4)
-     * @return self
+     * @return static
      */
-    public function setSeller(Party $seller): self
+    public function setSeller(Party $seller): static
     {
         $this->seller = $seller;
         return $this;
@@ -644,9 +644,9 @@ abstract class InvoiceBase implements \JsonSerializable
      * Définit le client / acheteur
      *
      * @param Party $buyer Partie acheteur (BG-7)
-     * @return self
+     * @return static
      */
-    public function setBuyer(Party $buyer): self
+    public function setBuyer(Party $buyer): static
     {
         $this->buyer = $buyer;
         return $this;
@@ -799,9 +799,9 @@ abstract class InvoiceBase implements \JsonSerializable
      * Joint un document à la facture
      *
      * @param AttachedDocument $document Document joint (BG-24)
-     * @return self
+     * @return static
      */
-    public function attachDocument(AttachedDocument $document): self
+    public function attachDocument(AttachedDocument $document): static
     {
         $this->attachedDocuments[] = $document;
         return $this;

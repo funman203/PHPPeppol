@@ -125,7 +125,7 @@ trait InvoiceValidatorTrait
      * Valide qu'une valeur existe dans un tableau de constantes
      * 
      * @param mixed $value Valeur à valider
-     * @param array $allowedValues Valeurs autorisées
+     * @param array<mixed> $allowedValues Valeurs autorisées
      * @param string $fieldName Nom du champ (pour message d'erreur)
      * @return bool True si valide
      */
@@ -138,7 +138,7 @@ trait InvoiceValidatorTrait
      * Valide qu'une clé existe dans un tableau associatif
      * 
      * @param string $key Clé à valider
-     * @param array $allowedKeys Clés autorisées
+     * @param array<array-key, mixed> $allowedKeys Clés autorisées
      * @param string $fieldName Nom du champ (pour message d'erreur)
      * @return bool True si valide
      */

@@ -73,7 +73,12 @@ class ApplicationResponseImporter
             );
         }
 
-        $ar = new ApplicationResponse($id, $issueDate, $customizationId, $profileId);
+        $ar = new ApplicationResponse(
+            $id,
+            $issueDate,
+            $customizationId ?? ApplicationResponse::CUSTOMIZATION_IMR,
+            $profileId ?? ApplicationResponse::PROFILE_IMR
+        );
 
         // Heure d'émission
         $issueTime = self::xval($xpath, '//cbc:IssueTime');
@@ -166,12 +171,13 @@ class ApplicationResponseImporter
              ?? self::xval($xpath, "{$basePath}/cac:PartyLegalEntity/cbc:RegistrationName")
              ?? '';
 
-        $endpointNode = $xpath->query("{$basePath}/cbc:EndpointID")->item(0);
+        $endpointNodes = $xpath->query("{$basePath}/cbc:EndpointID");
+        $endpointNode = $endpointNodes !== false ? $endpointNodes->item(0) : null;
         $endpointId     = null;
         $endpointScheme = null;
 
         if ($endpointNode !== null) {
-            $endpointId = trim($endpointNode->nodeValue);
+            $endpointId = trim($endpointNode->nodeValue ?? '');
             $endpointScheme = ($endpointNode instanceof \DOMElement)
                 ? ($endpointNode->getAttribute('schemeID') ?: null)
                 : null;
@@ -193,8 +199,9 @@ class ApplicationResponseImporter
         ?\DOMNode $context = null
     ): ?string {
         $nodes = $context ? $xpath->query($query, $context) : $xpath->query($query);
-        if ($nodes && $nodes->length > 0) {
-            $val = trim($nodes->item(0)->nodeValue);
+        if ($nodes !== false && $nodes->length > 0) {
+            $node = $nodes->item(0);
+            $val = trim($node?->nodeValue ?? '');
             return $val !== '' ? $val : $default;
         }
         return $default;

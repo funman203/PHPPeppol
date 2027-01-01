@@ -149,6 +149,7 @@ class ApplicationResponseExporter
         $parent->appendChild($drElem);
     }
 
+    /** @param array<string, mixed> $partyData */
     private function addParty(
         \DOMDocument $dom,
         \DOMElement $parent,

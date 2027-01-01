@@ -406,14 +406,12 @@ public const UNIT_CODES = [
     // -------------------------------------------------------------------------
     // Finance / monétaire
     // -------------------------------------------------------------------------
-    'MON' => 'Mois',   // déjà dans Temps — conservé pour compatibilité
     'PCT' => 'Pourcentage',
     'M4'  => 'Point de base (0,01%)',
  
     // -------------------------------------------------------------------------
     // Divers industriels
     // -------------------------------------------------------------------------
-    'MTR' => 'Mètre (linéaire)',  // alias
     'RM'  => 'Rame (papier)',
     'ROL' => 'Rouleau',
     'STK' => 'Stick / Bâton',
@@ -433,7 +431,6 @@ public const UNIT_CODES = [
     'E54' => 'Point',
     'NAR' => 'Nombre d\'articles',
     'NF'  => 'Message',
-    'NMP' => 'Nombre de paquets',
     'TP'  => 'Mille feuilles (1 000 feuilles)',
 ];
 
