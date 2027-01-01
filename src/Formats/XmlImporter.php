@@ -1075,6 +1075,7 @@ class XmlImporter
         array &$anomalies
     ): void {
         $breakdown = [];
+        $seenKeys = [];
         $taxSubtotals = $xpath->query('/ubl:Invoice/cac:TaxTotal/cac:TaxSubtotal');
 
         foreach ($taxSubtotals as $taxSubtotal) {
@@ -1090,18 +1091,27 @@ class XmlImporter
                 '0',
                 $taxSubtotal
             );
-            $taxableAmount = (float) self::getXPathValue(
+            $taxableAmountValue = self::getXPathValue(
                 $xpath,
                 'cbc:TaxableAmount',
-                '0',
+                null,
                 $taxSubtotal
             );
-            $taxAmount = (float) self::getXPathValue(
+            $taxAmountValue = self::getXPathValue(
                 $xpath,
                 'cbc:TaxAmount',
-                '0',
+                null,
                 $taxSubtotal
             );
+            if ($taxableAmountValue === null || $taxAmountValue === null) {
+                $anomalies[] = sprintf(
+                    'Ventilation TVA %s à %.2f%% : base taxable ou montant TVA absent dans TaxSubtotal.',
+                    $category,
+                    $rate
+                );
+            }
+            $taxableAmount = (float) ($taxableAmountValue ?? 0);
+            $taxAmount = (float) ($taxAmountValue ?? 0);
             $exemptionReason = self::getXPathValue(
                 $xpath,
                 'cac:TaxCategory/cbc:TaxExemptionReasonCode',
@@ -1109,13 +1119,23 @@ class XmlImporter
                 $taxSubtotal
             );
 
-            $breakdown[] = new VatBreakdown(
+            $vat = new VatBreakdown(
                 $category,
                 $rate,
                 $taxableAmount,
                 $taxAmount,
                 $exemptionReason
             );
+            if (isset($seenKeys[$vat->getKey()])) {
+                $anomalies[] = sprintf(
+                    'Ventilation TVA dupliquée pour la catégorie %s à %.2f%% (motif %s).',
+                    $category,
+                    $rate,
+                    $exemptionReason ?? 'aucun'
+                );
+            }
+            $seenKeys[$vat->getKey()] = true;
+            $breakdown[] = $vat;
         }
 
         $invoice->setImportedVatBreakdown($breakdown);
