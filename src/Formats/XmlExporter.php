@@ -773,8 +773,7 @@ class XmlExporter
 
             // BT-128 — Identifiant objet de ligne
             if ($line->getInvoicedObjectIdentifier()) {
-                $docRef = $xml->createElementNS(self::NS_CAC ?? 
-                    'urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2',
+                $docRef = $xml->createElementNS('urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2',
                     'cac:DocumentReference'
                  );
                 $this->addElement($xml, $docRef, 'cbc:ID', $line->getInvoicedObjectIdentifier());
