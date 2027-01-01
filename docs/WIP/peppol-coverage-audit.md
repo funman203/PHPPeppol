@@ -1961,7 +1961,7 @@ La PR #18 étend PHPPeppol au-delà des documents de facturation Invoice et Cred
 - **Invoice Response 3.0** (`urn:fdc:peppol.eu:poacc:trns:invoice_response:3`) : réponse métier liée à une facture ou à une note de crédit.
 - **Message Level Response 3.0** (`urn:fdc:peppol.eu:poacc:trns:mlr:3`) : réponse technique au traitement d'un message Peppol, dont la référence vise l'identifiant du message d'origine et non le numéro de facture.
 
-Le modèle commun `ApplicationResponse distingue ces transactions de l'ancien profil IMR. La prise en charge fonctionnelle inclut :
+Le modèle commun `ApplicationResponse` distingue ces transactions de l'ancien profil IMR. La prise en charge fonctionnelle inclut :
 
 - import des deux types de messages depuis UBL ;
 - conservation des références documentaires et des informations de statut, dont les codes et textes de motif ;
