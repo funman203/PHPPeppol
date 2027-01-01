@@ -104,24 +104,6 @@ class ApplicationResponseExporter
 
         foreach ($dr->getLineResponses() as $line) {
             $lineResponse = $dom->createElementNS(self::NS_CAC, 'cac:LineResponse');
-            $lineAnswer = $dom->createElementNS(self::NS_CAC, 'cac:Response');
-            if ($line['code'] !== null) {
-                $this->addCbc($dom, $lineAnswer, 'ResponseCode', $line['code']);
-            }
-            if ($line['description'] !== '') {
-                $this->addCbc($dom, $lineAnswer, 'Description', $line['description']);
-            }
-            if ($line['reasonCode'] !== null || $line['reasonCodeListId'] !== null) {
-                $status = $dom->createElementNS(self::NS_CAC, 'cac:Status');
-                if ($line['reasonCode'] !== null) {
-                    $reasonCode = $this->addCbc($dom, $status, 'StatusReasonCode', $line['reasonCode']);
-                    if ($line['reasonCodeListId'] !== null) {
-                        $reasonCode->setAttribute('listID', $line['reasonCodeListId']);
-                    }
-                }
-                $lineAnswer->appendChild($status);
-            }
-            $lineResponse->appendChild($lineAnswer);
             $lineReference = $dom->createElementNS(self::NS_CAC, 'cac:LineReference');
             $lineId = $line['lineId'];
             if ($lineId === null || trim($lineId) === '') {
@@ -129,8 +111,31 @@ class ApplicationResponseExporter
             }
             $this->addCbc($dom, $lineReference, 'LineID', $lineId);
             $lineResponse->appendChild($lineReference);
+
+            $lineAnswer = $dom->createElementNS(self::NS_CAC, 'cac:Response');
+            if ($line['code'] !== null) {
+                $this->addCbc($dom, $lineAnswer, 'ResponseCode', $line['code']);
+            }
+            if ($line['description'] !== '') {
+                $this->addCbc($dom, $lineAnswer, 'Description', $line['description']);
+            }
+            if ($line['reasonCode'] !== null || $line['reasonCodeListId'] !== null || $line['reasonText'] !== null) {
+                $status = $dom->createElementNS(self::NS_CAC, 'cac:Status');
+                if ($line['reasonCode'] !== null) {
+                    $reasonCode = $this->addCbc($dom, $status, 'StatusReasonCode', $line['reasonCode']);
+                    if ($line['reasonCodeListId'] !== null) {
+                        $reasonCode->setAttribute('listID', $line['reasonCodeListId']);
+                    }
+                }
+                if ($line['reasonText'] !== null) {
+                    $this->addCbc($dom, $status, 'StatusReason', $line['reasonText']);
+                }
+                $lineAnswer->appendChild($status);
+            }
+            $lineResponse->appendChild($lineAnswer);
             $drElement->appendChild($lineResponse);
         }
+
         $parent->appendChild($drElement);
     }
 
