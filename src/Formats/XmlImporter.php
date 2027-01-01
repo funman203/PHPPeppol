@@ -30,7 +30,8 @@ use Peppol\Exceptions\ImportWarningException;
  *
  *   Mode lenient (strict=false) :
  *     - Les données invalides sont chargées telles quelles avec un avertissement
- *     - Les totaux déclarés dans LegalMonetaryTotal sont comparés aux totaux recalculés
+ *     - Les totaux globaux et les ventilations TaxSubtotal sont comparés aux valeurs recalculées
+ *     - En cas d'écart, les valeurs déclarées dans le XML sont restaurées
  *     - Si des écarts ou anomalies sont détectés, une ImportWarningException est levée
  *       (la facture reste récupérable via $e->getInvoice())
  *     - Si tout est cohérent, la facture est retournée normalement
@@ -53,7 +54,8 @@ class XmlImporter
      *
      * En mode lenient :
      *   Les anomalies (BIC invalide, unitCode non standard…) sont collectées.
-     *   Les totaux déclarés sont comparés aux totaux recalculés.
+     *   Les totaux globaux et ventilations TaxSubtotal déclarés sont comparés
+     *   aux valeurs recalculées ; les valeurs XML sont restaurées en cas d'écart.
      *   Si des écarts ou anomalies existent, une ImportWarningException est levée ;
      *   sinon la facture est retournée normalement.
      *
