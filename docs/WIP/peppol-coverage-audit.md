@@ -1344,7 +1344,7 @@ Les règles par catégorie ne se limitent pas à la présence d'un motif. Elles 
 | AE — Reverse charge | BR-AE-01 à BR-AE-10 | Breakdown AE ; Seller / Buyer identifiers requis selon les cas ; taux ligne / allowance / charge = 0 ; base cohérente ; taxe = 0 ; texte ou code signifiant reverse charge | Modèle exige BT-121 uniquement ; aucune validation des identifiants Seller/Buyer contextuels ; taux non nul possible |
 | K — Intra-community supply | BR-IC-01 à BR-IC-12 | Breakdown K ; identifiants Seller et Buyer ; taux = 0 ; base cohérente ; taxe = 0 ; motif intra-communautaire ; BT-72 ou BG-14 présent ; BT-80 / pays de livraison présent | Modèle exige BT-121 uniquement ; pas de vérification contextuelle des IDs, date / période ou pays de livraison ; le groupe DeliveryLocation / BT-80 n'est pas modélisé |
 | G — Export outside EU | BR-G-01 à BR-G-10 | Breakdown G ; Seller VAT ID ou tax representative ; taux = 0 ; base cohérente ; taxe = 0 ; motif export | Modèle exige BT-121 uniquement ; pas de contrôle du tax representative ni des IDs requis ; taux non nul possible |
-| O — Not subject to VAT | BR-O-01 à BR-O-14 | Breakdown O unique et exclusif ; taux absent sur ligne / allowance / charge ; taxe = 0 ; motif requis ; pas de certains identifiants TVA vendeur/acheteur ; aucun autre type de catégorie dans la facture | Aucun contrôle de ces contraintes croisées ; l'exporteur émet toujours Percent sur ligne et allowance / charge, ce qui contredit BR-O-05/06/07 ; un breakdown O peut coexister avec d'autres catégories dans le modèle |
+| O — Not subject to VAT | BR-O-01 à BR-O-14 | Breakdown O unique et exclusif ; taux absent sur ligne / allowance / charge ; taxe = 0 ; motif requis ; pas de certains identifiants TVA vendeur/acheteur ; aucun autre type de catégorie dans la facture | Aucun contrôle de ces contraintes croisées ; l'exporteur émet toujours Percent sur ligne et allowance / charge, ce qui contredit BR-O-05/06/07 ; un breakdown O peut coexister avec d'autres catégories dans le modèle ; l'import de seller actuellement décrit en section 11.8 exige aussi un VAT ID, alors que BR-O-02/03/04 interdisent précisément certains VAT IDs lorsque la catégorie O est utilisée. |
 | L — IGIC | BR-AF-10 | Aucun texte ni code d'exonération BT-120 / BT-121 | VatBreakdown ne rejette pas les motifs présents pour L |
 | M — IPSI | BR-AG-10 | Aucun texte ni code d'exonération BT-120 / BT-121 | VatBreakdown ne rejette pas les motifs présents pour M |
 | B — Split payment | BR-CL-17, BR-B-01, BR-B-02 | Code B accepté par BR-CL-17, mais facture domestique italienne uniquement et aucun mélange avec catégorie S | B rejeté par VAT_CATEGORIES ; les deux règles contextuelles ne sont pas implémentées |
@@ -1360,7 +1360,16 @@ Le code courant de src/Formats/XmlExporter.php émet systématiquement cbc:Perce
 
 Or, BR-O-05, BR-O-06 et BR-O-07 exigent explicitement l'absence de Percent dans ces trois contextes lorsque la catégorie est O. La valeur 0.00 ne suffit pas : l'élément doit être absent.
 
-Le modèle stocke vatRate comme float non nullable dans InvoiceLine et AllowanceCharge. Il ne distingue donc pas naturellement un taux égal à zéro d'un élément de taux absent. L'exporteur devra conditionner l'émission de Percent à la catégorie (au minimum O), ou le modèle devra représenter plus explicitement la présence du BT. Ce point doit être couvert par des tests XPath négatifs avant toute correction.
+Le modèle stocke vatRate comme float non nullable dans InvoiceLine et AllowanceCharge. Il ne distingue donc pas naturellement un taux égal à zéro d'un élément de taux absent.
+
+Le problème existe également à l'import :
+- loadInvoiceLines() lit ClassifiedTaxCategory/Percent avec une valeur de repli 0 lorsqu'il est absent ;
+- loadAllowanceCharges() applique également un taux par défaut 0 si TaxCategory/Percent est absent ;
+- lors d'un round-trip, addInvoiceLines() et addAllowanceCharges() réémettent systématiquement Percent = 0.00.
+
+Ainsi une facture O conforme (où BT-152 / BT-96 / BT-103 sont absents) est transformée en XML qui contient ces éléments interdits. L'information de présence / absence est perdue par le modèle, pas seulement par l'exporteur.
+
+L'exporteur devra omettre Percent pour la catégorie O dans les trois contextes concernés ; pour un round-trip fidèle, il faut aussi réfléchir à la représentation de l'absence (nullable float ou indicateur de présence) et au comportement du validateur. Ce point doit être couvert par des tests XPath négatifs et des tests de round-trip avant toute correction.
 
 Le TaxSubtotal de catégorie O doit aussi être vérifié contre BR-O-08 / BR-O-09 / BR-O-10 et les règles de cardinalité exclusives BR-O-11 à BR-O-14. Ne pas extrapoler BR-O-05/06/07 à cac:TaxSubtotal sans règle explicite.
 
@@ -1376,9 +1385,9 @@ checkImportedTotals() compare certains breakdowns XML aux valeurs calculées pen
 
 #### Cas de test à ajouter plus tard
 
-- Catégorie O sur une ligne : vérifier que l'XML exporté n'a pas Item/ClassifiedTaxCategory/Percent.
-- Catégorie O sur une remise / majoration document : vérifier l'absence de TaxCategory/Percent.
-- Catégorie O sur une remise / majoration de ligne : vérifier l'absence de TaxCategory/Percent.
+- Catégorie O sur une ligne : importer un XML sans Item/ClassifiedTaxCategory/Percent, puis vérifier que le round-trip ne crée pas l'élément.
+- Catégorie O sur une remise / majoration document : importer sans TaxCategory/Percent puis vérifier l'absence au round-trip.
+- Catégorie O sur une remise / majoration de ligne : importer sans TaxCategory/Percent puis vérifier l'absence au round-trip.
 - Catégorie O avec BT-120 ou BT-121 absent / présent ; motif requis dans le breakdown.
 - Catégorie O avec un deuxième breakdown ou une ligne / allowance / charge non-O : l'export ou validate() doit détecter BR-O-11 à BR-O-14.
 - Catégories S, Z, E, AE, K, G avec taux positif / nul selon la règle exacte, sur ligne, allowance et charge.
