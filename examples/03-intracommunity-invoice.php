@@ -26,6 +26,8 @@ $invoice = new PeppolInvoice(
 // ========== VENDEUR BELGE ==========
 
 echo "Configuration du vendeur (Belgique)...\n";
+// streetName, postalZone et cityName acceptent null si l'information manque ;
+// countryCode reste obligatoire.
 
 $invoice->setSellerFromData(
     name: 'Export International SPRL',
@@ -43,6 +45,7 @@ $invoice->setSellerFromData(
 // ========== ACHETEUR ALLEMAND ==========
 
 echo "Configuration de l'acheteur (Allemagne)...\n";
+// Même règle pour l'acheteur : rue, code postal et ville peuvent être null.
 
 $invoice->setBuyerFromData(
     name: 'Deutsche Handelsgesellschaft GmbH',
