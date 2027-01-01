@@ -303,7 +303,7 @@ class XmlImporter
             if ($precedingNumber !== null && $precedingNumber !== '') {
                 try {
                     $invoice->setPrecedingInvoiceReference($precedingNumber, $precedingDate ?: null);
-                } catch (\\Exception $e) {
+                } catch (\Exception $e) {
                     if ($strict) {
                         throw $e;
                     }
@@ -312,7 +312,7 @@ class XmlImporter
             } elseif (!$strict) {
                 $anomalies[] = 'BG-3 : référence facture précédente sans numéro ignorée';
             } else {
-                throw new \\InvalidArgumentException('BG-3 : le numéro de la facture précédente est absent');
+                throw new \InvalidArgumentException('BG-3 : le numéro de la facture précédente est absent');
             }
         }
 
