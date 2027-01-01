@@ -203,7 +203,7 @@ abstract class InvoiceBase implements \JsonSerializable
     // =========================================================================
 
     /**
-     * @var array<AttachedDocument> Documents joints (BG-24)
+     * @var array<AttachedDocument|ExternalDocumentReference> Documents joints (BG-24)
      */
     protected array $attachedDocuments = [];
 
@@ -801,6 +801,16 @@ abstract class InvoiceBase implements \JsonSerializable
         return $this;
     }
 
+    /**
+     * Ajoute une référence vers un document externe (BG-24).
+     * Le document n'est jamais téléchargé par la bibliothèque.
+     */
+    public function attachExternalDocumentReference(ExternalDocumentReference $document): self
+    {
+        $this->attachedDocuments[] = $document;
+        return $this;
+    }
+
     // =========================================================================
     // Montant prépayé
     // =========================================================================
@@ -1375,11 +1385,24 @@ abstract class InvoiceBase implements \JsonSerializable
             'payment' => $this->paymentInfo?->toArray(),
             'paymentTerms' => $this->paymentTerms,
             // Métadonnées uniquement — pas le contenu binaire
-            'attachedDocuments' => array_map(fn($doc) => [
-                'filename' => $doc->getFilename(),
-                'mimeType' => $doc->getMimeType(),
-                'description' => $doc->getDescription(),
-            ], $this->attachedDocuments),
+            'attachedDocuments' => array_map(static function (AttachedDocument|ExternalDocumentReference $doc): array {
+                if ($doc instanceof ExternalDocumentReference) {
+                    return [
+                        'type' => 'external',
+                        'id' => $doc->getId(),
+                        'uri' => $doc->getUri(),
+                        'description' => $doc->getDescription(),
+                        'documentType' => $doc->getDocumentType(),
+                    ];
+                }
+
+                return [
+                    'type' => 'embedded',
+                    'filename' => $doc->getFilename(),
+                    'mimeType' => $doc->getMimeType(),
+                    'description' => $doc->getDescription(),
+                ];
+            }, $this->attachedDocuments),
         ];
     }
 
