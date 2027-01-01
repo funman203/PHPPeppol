@@ -281,6 +281,13 @@ abstract class InvoiceBase implements \JsonSerializable
      */
     private ?array $importedTotals = null;
 
+    /**
+     * Ventilations TVA telles que déclarées dans les TaxSubtotal du XML source.
+     *
+     * @var array<string, VatBreakdown>|null
+     */
+    private ?array $importedVatBreakdown = null;
+
     // =========================================================================
     // Constructeur
     // =========================================================================
@@ -1077,7 +1084,56 @@ abstract class InvoiceBase implements \JsonSerializable
             }
         }
 
+        // Comparaison des ventilations TVA déclarées avec celles recalculées.
+        if ($this->importedVatBreakdown !== null) {
+            $declaredBreakdown = $this->importedVatBreakdown;
+            $calculatedBreakdown = $this->vatBreakdown;
+
+            foreach (array_unique(array_merge(
+                array_keys($declaredBreakdown),
+                array_keys($calculatedBreakdown)
+            )) as $key) {
+                $declared = $declaredBreakdown[$key] ?? null;
+                $calculated = $calculatedBreakdown[$key] ?? null;
+
+                foreach (['taxableAmount', 'taxAmount'] as $amountField) {
+                    $declaredValue = $declared === null
+                        ? 0.0
+                        : ($amountField === 'taxableAmount'
+                            ? $declared->getTaxableAmount()
+                            : $declared->getTaxAmount());
+                    $calculatedValue = $calculated === null
+                        ? 0.0
+                        : ($amountField === 'taxableAmount'
+                            ? $calculated->getTaxableAmount()
+                            : $calculated->getTaxAmount());
+
+                    $diff = round(abs($declaredValue - $calculatedValue), 2);
+                    if ($diff > 0.0) {
+                        $warnings['vatBreakdown.' . $key . '.' . $amountField] = [
+                            'declared' => $declaredValue,
+                            'calculated' => $calculatedValue,
+                            'diff' => $diff,
+                        ];
+                    }
+                }
+            }
+        }
+
         return $warnings;
+    }
+
+    /**
+     * Stocke les ventilations TVA déclarées dans les TaxSubtotal du XML.
+     *
+     * @param array<int, VatBreakdown> $breakdown
+     */
+    public function setImportedVatBreakdown(array $breakdown): void
+    {
+        $this->importedVatBreakdown = [];
+        foreach ($breakdown as $vat) {
+            $this->importedVatBreakdown[$vat->getKey()] = $vat;
+        }
     }
 
     // =========================================================================
@@ -1314,6 +1370,10 @@ abstract class InvoiceBase implements \JsonSerializable
         $this->sumOfLineNetAmounts = $this->importedTotals['lineExtension'];
         $this->payableAmount = $this->importedTotals['payable'];
         $this->prepaidAmount = $this->importedTotals['prepaid'];
+
+        if ($this->importedVatBreakdown !== null) {
+            $this->vatBreakdown = $this->importedVatBreakdown;
+        }
     }
 
     // =========================================================================
