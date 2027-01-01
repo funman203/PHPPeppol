@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Peppol\\Models;
+namespace Peppol\Models;
 
 /** Clarification UBL cac:Status associée à une réponse. */
 class ResponseStatus
