@@ -119,8 +119,12 @@ class VatBreakdown
     {
         $errors = [];
 
-        if ($this->requiresExemptionReason() && empty($this->exemptionReason)) {
-            $errors[] = "Raison d'exonération obligatoire pour la catégorie {$this->category}";
+        if (
+            $this->requiresExemptionReason()
+            && empty($this->exemptionReason)
+            && empty($this->exemptionReasonText)
+        ) {
+            $errors[] = "Code ou texte de motif d'exonération obligatoire pour la catégorie {$this->category}";
         }
 
         if ($this->taxableAmount < 0) {
