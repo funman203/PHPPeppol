@@ -108,6 +108,31 @@ class RoundTripTest extends TestCase
         $this->assertEqualsWithDelta(21.0, $il->getVatRate(), 0.01, 'BT-152');
     }
 
+    public function testRoundTripIdentifiantObjetFactureLigne(): void
+    {
+        $original = $this->buildInvoiceBase();
+        $line = $original->getInvoiceLines()[0];
+        $line->setInvoicedObjectIdentifier('OBJ-2025-001');
+
+        $xml = (new XmlExporter($original))->toUbl21();
+        $dom = new \\DOMDocument();
+        $this->assertTrue($dom->loadXML($xml));
+
+        $xpath = new \\DOMXPath($dom);
+        $xpath->registerNamespace('ubl', 'urn:oasis:names:specification:ubl:schema:xsd:Invoice-2');
+        $xpath->registerNamespace('cac', 'urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2');
+        $xpath->registerNamespace('cbc', 'urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2');
+
+        $this->assertSame(
+            'OBJ-2025-001',
+            $xpath->query('/ubl:Invoice/cac:InvoiceLine/cac:DocumentReference/cbc:ID')->item(0)?->textContent
+        );
+        $this->assertSame(
+            '130',
+            $xpath->query('/ubl:Invoice/cac:InvoiceLine/cac:DocumentReference/cbc:DocumentTypeCode')->item(0)?->textContent
+        );
+    }
+
     public function testRoundTripLigneNoteEtReference(): void
     {
         $original = new \PeppolInvoice('INV-NOTE-001', '2025-03-15');
