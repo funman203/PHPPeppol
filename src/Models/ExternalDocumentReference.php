@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Peppol\\Models;
+namespace Peppol\Models;
 
 /**
  * Référence vers un document externe associé à la facture (BG-24).
@@ -18,7 +18,7 @@ class ExternalDocumentReference
         private ?string $documentType = null
     ) {
         if (trim($this->uri) === '') {
-            throw new \\InvalidArgumentException("L'URI du document externe ne peut pas être vide.");
+            throw new \InvalidArgumentException("L'URI du document externe ne peut pas être vide.");
         }
     }
 
