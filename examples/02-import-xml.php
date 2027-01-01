@@ -52,6 +52,8 @@ echo "Devise: " . $invoice->getDocumentCurrencyCode() . "\n\n";
 // Fournisseur
 echo "--- Fournisseur ---\n";
 $seller = $invoice->getSeller();
+// Les getters d'adresse retournent ?string : une composante absente vaut null.
+// Utiliser ?? '' (ou tester null) avant de l'afficher.
 echo "Nom: " . $seller->getName() . "\n";
 echo "TVA: " . $seller->getVatId() . "\n";
 echo "Adresse: " . $seller->getAddress()->getStreetName() . ", ";
