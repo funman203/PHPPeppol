@@ -659,7 +659,7 @@ class InvoiceHtmlRenderer
         }
 
         if ($party?->getElectronicAddress()) {
-            $ea = $party?->getElectronicAddress();
+            $ea = $party->getElectronicAddress();
             $html .= '<span class="pep-tag">'
                 . $this->label('peppol') . ' ' . $this->e($ea->getSchemeId())
                 . ' : ' . $this->e($ea->getIdentifier()) . '</span>';
