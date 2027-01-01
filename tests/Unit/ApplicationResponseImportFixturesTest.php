@@ -15,6 +15,7 @@ class ApplicationResponseImportFixturesTest extends TestCase
         $response = ApplicationResponseImporter::fromXml(__DIR__ . '/../fixtures/InvoiceResponse/accepted.xml');
 
         self::assertTrue($response->isInvoiceResponse());
+        self::assertFalse($response->isImr());
         self::assertFalse($response->isMlr());
         self::assertSame(ApplicationResponse::PROFILE_INVOICE_RESPONSE, $response->getProfileId());
         self::assertSame('MSG-001', $response->getId());
