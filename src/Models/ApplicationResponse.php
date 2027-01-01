@@ -28,6 +28,7 @@ use Peppol\Core\InvoiceBase;
  *           └── cac:LineResponse (0..n)
  *
  * @package Peppol\Models
+ * @phpstan-consistent-constructor
  */
 class ApplicationResponse
 {
@@ -98,8 +99,8 @@ class ApplicationResponse
         InvoiceBase $invoice,
         string $responseCode,
         ?string $description = null
-    ): self {
-        $ar = new self(
+    ): static {
+        $ar = new static(
             'AR-' . $invoice->getInvoiceNumber(),
             date('Y-m-d'),
             self::CUSTOMIZATION_IMR,
