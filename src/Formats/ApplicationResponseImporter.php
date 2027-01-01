@@ -139,7 +139,7 @@ class ApplicationResponseImporter
             ?? self::value($xpath, $base . '/cac:PartyLegalEntity/cbc:RegistrationName')
             ?? '';
         $endpoint = self::node($xpath, $base . '/cbc:EndpointID');
-        $endpointId = $endpoint?->textContent;
+        $endpointId = $endpoint?->nodeValue;
         $scheme = $endpoint instanceof \DOMElement ? ($endpoint->getAttribute('schemeID') ?: null) : null;
         if ($name !== '' || $endpointId !== null) {
             $ar->$setter(trim($name), $endpointId !== null ? trim($endpointId) : null, $scheme);
@@ -152,7 +152,7 @@ class ApplicationResponseImporter
         if ($node === null) {
             return null;
         }
-        $value = trim($node->textContent);
+        $value = trim($node->nodeValue ?? '');
         return $value !== '' ? $value : null;
     }
 
