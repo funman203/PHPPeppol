@@ -97,7 +97,8 @@ class DocumentResponse
         return $this->responseCode === self::STATUS_ACCEPTED;
     }
     public function isConditionallyAccepted(): bool { return $this->responseCode === self::STATUS_CONDITIONALLY_ACCEPTED; }
-    public function isPaid(): bool { return $this->responseCode === self::STATUS_PAID; }\n    public function isRejected(): bool { return $this->responseCode === self::STATUS_REJECTED; }
+    public function isPaid(): bool { return $this->responseCode === self::STATUS_PAID; }
+    public function isRejected(): bool { return $this->responseCode === self::STATUS_REJECTED; }
     public function isAcknowledged(): bool { return $this->responseCode === self::STATUS_ACKNOWLEDGED; }
     public function isInProcess(): bool { return $this->responseCode === self::STATUS_IN_PROCESS; }
     public function isUnderQuery(): bool { return $this->responseCode === self::STATUS_UNDER_QUERY; }
