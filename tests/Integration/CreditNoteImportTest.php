@@ -20,7 +20,7 @@ class CreditNoteImportTest extends TestCase
         $creditNote->setPrecedingInvoiceReference('INV-2026-042', '2026-11-30');
         $creditNote->setSeller($this->makeParty('Vendeur SA', 'BE0123456789'));
         $creditNote->setBuyer($this->makeParty('Acheteur SPRL', 'BE0987654321'));
-        $creditNote->addLine('1', 'Remboursement produit', 2.0, 'C62', -50.00, 'S', 21.0);
+        $creditNote->addLine('1', 'Remboursement produit', 2.0, 'C62', 50.00, 'S', 21.0);
         $creditNote->calculateTotals();
 
         $xml = $creditNote->toXml();
@@ -41,7 +41,7 @@ class CreditNoteImportTest extends TestCase
         $this->assertSame('1', $line->getId());
         $this->assertSame('Remboursement produit', $line->getName());
         $this->assertEqualsWithDelta(2.0, $line->getQuantity(), 0.0001);
-        $this->assertEqualsWithDelta(-50.0, $line->getUnitPrice(), 0.0001);
-        $this->assertEqualsWithDelta(-100.0, $imported->getTaxExclusiveAmount(), 0.01);
+        $this->assertEqualsWithDelta(50.0, $line->getUnitPrice(), 0.0001);
+        $this->assertEqualsWithDelta(100.0, $imported->getTaxExclusiveAmount(), 0.01);
     }
 }
