@@ -590,9 +590,15 @@ class XmlImporter
         bool $strict,
         array &$anomalies
     ): void {
+        // BT-20 — Conditions de paiement : indépendantes de la présence d'un IBAN.
+        $paymentTerms = self::getXPathValue($xpath, '//cac:PaymentTerms/cbc:Note');
+        if ($paymentTerms !== null && $paymentTerms !== '') {
+            $invoice->setPaymentTerms($paymentTerms);
+        }
+
         $iban = self::getXPathValue($xpath, '//cac:PaymentMeans/cac:PayeeFinancialAccount/cbc:ID');
         if (!$iban) {
-            return; // Pas d'IBAN — on ignore le bloc paiement
+            return; // Pas de compte bancaire représentable dans PaymentInfo.
         }
 
         $paymentMeansCode = self::getXPathValue($xpath, '//cac:PaymentMeans/cbc:PaymentMeansCode', '30');
@@ -601,8 +607,6 @@ class XmlImporter
             '//cac:PaymentMeans/cac:PayeeFinancialAccount/cac:FinancialInstitutionBranch/cbc:ID'
         );
         $paymentRef = self::getXPathValue($xpath, '//cac:PaymentMeans/cbc:PaymentID');
-        // BT-20 — Conditions de paiement dans cac:PaymentTerms/cbc:Note
-        $paymentTerms = self::getXPathValue($xpath, '//cac:PaymentTerms/cbc:Note');
 
         try {
             $paymentInfo = new PaymentInfo($paymentMeansCode, $iban, $bic, $paymentRef, $paymentTerms);

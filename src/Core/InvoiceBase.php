@@ -195,7 +195,6 @@ abstract class InvoiceBase implements \JsonSerializable
 
     /**
      * @var string|null Conditions de paiement (BT-20)
-     *                  Obligatoire si date d'échéance non fournie et montant > 0 (BR-CO-25)
      */
     protected ?string $paymentTerms = null;
 
@@ -768,7 +767,7 @@ abstract class InvoiceBase implements \JsonSerializable
     /**
      * Définit les conditions de paiement
      *
-     * BT-20 — Obligatoire si date d'échéance non fournie et montant > 0 (BR-CO-25)
+     * BT-20 — Conditions textuelles de paiement.
      * Met également à jour PaymentInfo si elle existe.
      *
      * @param string $paymentTerms Texte libre décrivant les conditions (BT-20)

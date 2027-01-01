@@ -595,7 +595,7 @@ class XmlExporter
                     $xml,
                     $acElem,
                     'cbc:MultiplierFactorNumeric',
-                    number_format($ac->getMultiplierFactorNumeric(), 2, '.', '')
+                    $this->formatDecimal($ac->getMultiplierFactorNumeric())
                 );
             }
 
@@ -623,7 +623,7 @@ class XmlExporter
                 'cac:TaxCategory'
             );
             $this->addElement($xml, $taxCategory, 'cbc:ID', $ac->getVatCategory());
-            $this->addElement($xml, $taxCategory, 'cbc:Percent', number_format($ac->getVatRate(), 2, '.', ''));
+            $this->addElement($xml, $taxCategory, 'cbc:Percent', $this->formatDecimal($ac->getVatRate()));
             $taxScheme = $xml->createElementNS(
                 'urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2',
                 'cac:TaxScheme'
@@ -692,7 +692,7 @@ class XmlExporter
                 'cac:TaxCategory'
             );
             $this->addElement($xml, $taxCategory, 'cbc:ID', $vat->getCategory());
-            $this->addElement($xml, $taxCategory, 'cbc:Percent', number_format($vat->getRate(), 2, '.', ''));
+            $this->addElement($xml, $taxCategory, 'cbc:Percent', $this->formatDecimal($vat->getRate()));
 
             if ($vat->getExemptionReason()) {
                 $this->addElement($xml, $taxCategory, 'cbc:TaxExemptionReasonCode', $vat->getExemptionReason());
@@ -773,8 +773,7 @@ class XmlExporter
 
             // BT-128 — Identifiant objet de ligne
             if ($line->getInvoicedObjectIdentifier()) {
-                $docRef = $xml->createElementNS(self::NS_CAC ?? 
-                    'urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2',
+                $docRef = $xml->createElementNS('urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2',
                     'cac:DocumentReference'
                  );
                 $this->addElement($xml, $docRef, 'cbc:ID', $line->getInvoicedObjectIdentifier());
@@ -805,7 +804,7 @@ class XmlExporter
             $quantity = $xml->createElementNS(
                 'urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2',
                 $this->quantityElementName,
-                (string) $line->getQuantity()
+                $this->formatDecimal($line->getQuantity())
             );
             $quantity->setAttribute('unitCode', $line->getUnitCode());
             $invoiceLine->appendChild($quantity);
@@ -837,7 +836,7 @@ class XmlExporter
                         $xml,
                         $lacElem,
                         'cbc:MultiplierFactorNumeric',
-                        number_format($lac->getMultiplierFactorNumeric(), 2, '.', '')
+                        $this->formatDecimal($lac->getMultiplierFactorNumeric())
                     );
                 }
 
@@ -869,7 +868,7 @@ class XmlExporter
                     $xml,
                     $lacTaxCat,
                     'cbc:Percent',
-                    number_format($lac->getVatRate(), 2, '.', '')
+                    $this->formatDecimal($lac->getVatRate())
                 );
                 $lacTaxScheme = $xml->createElementNS(
                     'urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2',
@@ -960,7 +959,7 @@ class XmlExporter
                 $xml,
                 $classifiedTaxCategory,
                 'cbc:Percent',
-                number_format($line->getVatRate(), 2, '.', '')
+                $this->formatDecimal($line->getVatRate())
             );
             $lineTaxScheme = $xml->createElementNS(
                 'urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2',
@@ -975,7 +974,7 @@ class XmlExporter
                 'urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2',
                 'cac:Price'
             );
-            $this->addAmountElement($xml, $price, 'cbc:PriceAmount', $line->getUnitPrice());
+            $this->addDecimalAmountElement($xml, $price, 'cbc:PriceAmount', $line->getUnitPrice());
             $invoiceLine->appendChild($price);
 
             $invoice->appendChild($invoiceLine);
@@ -994,6 +993,9 @@ class XmlExporter
         $parent->appendChild($element);
     }
 
+    /**
+     * Écrit un montant comptable (type Amount), limité à deux décimales par Peppol.
+     */
     private function addAmountElement(\DOMDocument $xml, \DOMElement $parent, string $name, float $amount): void
     {
         $element = $xml->createElementNS(
@@ -1003,6 +1005,64 @@ class XmlExporter
         );
         $element->setAttribute('currencyID', $this->invoice->getDocumentCurrencyCode());
         $parent->appendChild($element);
+    }
+
+    /**
+     * Écrit un montant décimal sans imposer la limite de deux décimales des types Amount.
+     * Utilisé notamment pour BT-146 (Unit Price Amount).
+     */
+    private function addDecimalAmountElement(\DOMDocument $xml, \DOMElement $parent, string $name, float $amount): void
+    {
+        $element = $xml->createElementNS(
+            'urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2',
+            $name,
+            $this->formatDecimal($amount)
+        );
+        $element->setAttribute('currencyID', $this->invoice->getDocumentCurrencyCode());
+        $parent->appendChild($element);
+    }
+
+    /**
+     * Convertit un float en décimal XML sans notation exponentielle ni arrondi fixe.
+     *
+     * json_encode() fournit la représentation décimale la plus courte qui restitue
+     * le même float PHP. Elle est développée si elle utilise la notation exponentielle,
+     * non admise par le type xs:decimal utilisé dans UBL.
+     */
+    private function formatDecimal(float $value): string
+    {
+        if (!is_finite($value)) {
+            throw new \InvalidArgumentException('Une valeur décimale XML doit être finie.');
+        }
+
+        $formatted = json_encode($value, JSON_PRESERVE_ZERO_FRACTION);
+        if ($formatted === false) {
+            throw new \InvalidArgumentException('Impossible de formater la valeur décimale XML.');
+        }
+
+        if (preg_match('/^(-?)(\d+)(?:\.(\d+))?[eE]([+-]?\d+)$/', $formatted, $matches) === 1) {
+            $sign = $matches[1];
+            $integerPart = $matches[2];
+            $fractionPart = $matches[3];
+            $digits = $integerPart . $fractionPart;
+            $decimalPosition = strlen($integerPart) + (int) $matches[4];
+
+            if ($decimalPosition <= 0) {
+                $formatted = '0.' . str_repeat('0', -$decimalPosition) . $digits;
+            } elseif ($decimalPosition >= strlen($digits)) {
+                $formatted = $digits . str_repeat('0', $decimalPosition - strlen($digits));
+            } else {
+                $formatted = substr($digits, 0, $decimalPosition) . '.' . substr($digits, $decimalPosition);
+            }
+
+            $formatted = $sign . $formatted;
+        }
+
+        if (str_contains($formatted, '.')) {
+            $formatted = rtrim(rtrim($formatted, '0'), '.');
+        }
+
+        return $formatted === '-0' ? '0' : $formatted;
     }
 
     // =========================================================================

@@ -65,6 +65,16 @@ class InvoiceBaseTest extends TestCase
         $this->assertSame('2024-12-01', $this->invoice->getPrecedingInvoiceDate());
     }
 
+    public function testDateEcheanceEtConditionsPaiementSontOptionnellesDansPeppolBilling(): void
+    {
+        $this->invoice->addInvoiceLine($this->makeLine('1', 1.0, 100.00, 'S', 21.0));
+        $this->invoice->calculateTotals();
+
+        $this->assertNull($this->invoice->getDueDate());
+        $this->assertNull($this->invoice->getPaymentTerms());
+        $this->assertSame([], $this->invoice->validate());
+    }
+
     // -------------------------------------------------------------------------
     // BG-14 — Période de facturation header
     // -------------------------------------------------------------------------

@@ -33,7 +33,7 @@ $invoice1->setSellerFromData(
     postalZone: '1000',
     cityName: 'Bruxelles',
     countryCode: 'BE',
-    electronicAddressScheme: '0106',
+    electronicAddressScheme: '0208',
     electronicAddress: '0477472701'
 );
 
@@ -121,7 +121,7 @@ $invoice2->setSellerFromData(
     postalZone: '1060',
     cityName: 'Bruxelles',
     countryCode: 'BE',
-    electronicAddressScheme: '0106',
+    electronicAddressScheme: '0208',
     electronicAddress: '0477472701'
 );
 
@@ -194,7 +194,7 @@ $invoice3->setSellerFromData(
     postalZone: '1000',
     cityName: 'Bruxelles',
     countryCode: 'BE',
-    electronicAddressScheme: '0106',
+    electronicAddressScheme: '0208',
     electronicAddress: '0477472701'
 );
 
@@ -256,7 +256,7 @@ $invoice4->setSellerFromData(
     postalZone: '1080',
     cityName: 'Bruxelles',
     countryCode: 'BE',
-    electronicAddressScheme: '0106',
+    electronicAddressScheme: '0208',
     electronicAddress: '0477472701'
 );
 
@@ -323,7 +323,7 @@ function createAndValidateInvoice(): array
                 postalZone: '1000',
                 cityName: 'Bruxelles',
                 countryCode: 'BE',
-                electronicAddressScheme: '0106',
+                electronicAddressScheme: '0208',
                 electronicAddress: '0477472701'
             );
             $results[] = "✅ Vendeur configuré";

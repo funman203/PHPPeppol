@@ -108,6 +108,31 @@ class RoundTripTest extends TestCase
         $this->assertEqualsWithDelta(21.0, $il->getVatRate(), 0.01, 'BT-152');
     }
 
+    public function testRoundTripIdentifiantObjetFactureLigne(): void
+    {
+        $original = $this->buildInvoiceBase();
+        $line = $original->getInvoiceLines()[0];
+        $line->setInvoicedObjectIdentifier('OBJ-2025-001');
+
+        $xml = (new XmlExporter($original))->toUbl21();
+        $dom = new \DOMDocument();
+        $this->assertTrue($dom->loadXML($xml));
+
+        $xpath = new \DOMXPath($dom);
+        $xpath->registerNamespace('ubl', 'urn:oasis:names:specification:ubl:schema:xsd:Invoice-2');
+        $xpath->registerNamespace('cac', 'urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2');
+        $xpath->registerNamespace('cbc', 'urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2');
+
+        $this->assertSame(
+            'OBJ-2025-001',
+            $xpath->query('/ubl:Invoice/cac:InvoiceLine/cac:DocumentReference/cbc:ID')->item(0)?->textContent
+        );
+        $this->assertSame(
+            '130',
+            $xpath->query('/ubl:Invoice/cac:InvoiceLine/cac:DocumentReference/cbc:DocumentTypeCode')->item(0)?->textContent
+        );
+    }
+
     public function testRoundTripLigneNoteEtReference(): void
     {
         $original = new \PeppolInvoice('INV-NOTE-001', '2025-03-15');
@@ -283,6 +308,93 @@ class RoundTripTest extends TestCase
         $this->assertNotNull($pi);
         $this->assertSame('BE71096123456769', $pi->getIban());
         $this->assertSame('GKCCBEBB', $pi->getBic());
+    }
+
+    public function testRoundTripPaymentTermsWithoutPaymentMeans(): void
+    {
+        $original = $this->buildInvoiceBase();
+        $original->setPaymentTerms('Paiement à 30 jours fin de mois');
+
+        $imported = $this->roundTrip($original);
+
+        $this->assertNull($imported->getPaymentInfo());
+        $this->assertSame('Paiement à 30 jours fin de mois', $imported->getPaymentTerms());
+    }
+
+    public function testRoundTripPrecisionDesNombresSansLimiteDeDecimales(): void
+    {
+        $original = $this->buildInvoiceBase();
+        $line = new InvoiceLine(
+            '2',
+            'Prestation avec précision tarifaire',
+            100.12345,
+            'C62',
+            0.123456,
+            'S',
+            21.123456
+        );
+        $original->addInvoiceLine($line);
+        $original->addAllowanceCharge(
+            AllowanceCharge::createAllowance(
+                amount: 1.23,
+                vatCategory: 'S',
+                vatRate: 21.123456,
+                baseAmount: 10.00,
+                multiplierFactorNumeric: 12.345678,
+                reason: 'Remise de test'
+            )
+        );
+        $original->calculateTotals();
+
+        $xml = (new XmlExporter($original))->toUbl21();
+        $dom = new \DOMDocument();
+        $this->assertTrue($dom->loadXML($xml));
+
+        $xpath = new \DOMXPath($dom);
+        $xpath->registerNamespace('ubl', 'urn:oasis:names:specification:ubl:schema:xsd:Invoice-2');
+        $xpath->registerNamespace('cac', 'urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2');
+        $xpath->registerNamespace('cbc', 'urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2');
+
+        $this->assertSame(
+            '100.12345',
+            $xpath->query('/ubl:Invoice/cac:InvoiceLine[cbc:ID="2"]/cbc:InvoicedQuantity')->item(0)?->textContent,
+            'BT-129 doit conserver ses décimales.'
+        );
+        $this->assertSame(
+            '0.123456',
+            $xpath->query('/ubl:Invoice/cac:InvoiceLine[cbc:ID="2"]/cac:Price/cbc:PriceAmount')->item(0)?->textContent,
+            'BT-146 ne doit pas être arrondi à deux décimales.'
+        );
+        $this->assertSame(
+            '21.123456',
+            $xpath->query('/ubl:Invoice/cac:InvoiceLine[cbc:ID="2"]/cac:Item/cac:ClassifiedTaxCategory/cbc:Percent')->item(0)?->textContent,
+            'Le taux de TVA ne doit pas être arrondi à deux décimales.'
+        );
+        $this->assertSame(
+            '12.345678',
+            $xpath->query('/ubl:Invoice/cac:AllowanceCharge/cbc:MultiplierFactorNumeric')->item(0)?->textContent,
+            'Le pourcentage de remise ne doit pas être arrondi à deux décimales.'
+        );
+        $this->assertSame(
+            '21.123456',
+            $xpath->query('/ubl:Invoice/cac:AllowanceCharge/cac:TaxCategory/cbc:Percent')->item(0)?->textContent,
+            'Le taux de TVA de la remise ne doit pas être arrondi à deux décimales.'
+        );
+
+        $imported = \PeppolInvoice::fromXml($xml, strict: false);
+        $importedLine = array_values(array_filter(
+            $imported->getInvoiceLines(),
+            static fn(InvoiceLine $candidate) => $candidate->getId() === '2'
+        ))[0];
+
+        $this->assertEqualsWithDelta(100.12345, $importedLine->getQuantity(), 0.0000001);
+        $this->assertEqualsWithDelta(0.123456, $importedLine->getUnitPrice(), 0.0000001);
+        $this->assertEqualsWithDelta(21.123456, $importedLine->getVatRate(), 0.0000001);
+        $this->assertEqualsWithDelta(
+            12.345678,
+            $imported->getAllowanceCharges()[0]->getMultiplierFactorNumeric(),
+            0.0000001
+        );
     }
 
     public function testRoundTripMotifExonerationLigne(): void

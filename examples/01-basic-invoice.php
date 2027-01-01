@@ -31,7 +31,7 @@ $invoice->setSellerFromData(
     countryCode: 'BE',
     companyId: '0477.472.701',
     email: 'facturation@acme.be',
-    electronicAddressScheme: '0106', // KBO-BCE Belgique
+    electronicAddressScheme: '0208', // KBO-BCE Belgique
     electronicAddress: '0477472701'
 );
 
@@ -57,9 +57,9 @@ $invoice->setBuyerReference('REF-CLIENT-2025-001');
 
 // ========== DATE D'ÉCHÉANCE ET CONDITIONS ==========
 
-// BR-CO-25: Date d'échéance OU conditions de paiement obligatoires
+// Informations d'échéance et conditions de paiement (BT-9 / BT-20).
 $invoice->setDueDate('2025-11-29'); // 30 jours
-// OU
+// Les conditions de paiement peuvent également être fournies séparément :
 // $invoice->setPaymentTerms('Paiement à 30 jours fin de mois');
 
 // ========== AJOUT DES LIGNES DE FACTURE ==========

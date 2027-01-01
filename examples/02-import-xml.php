@@ -254,7 +254,7 @@ function createExampleInvoice(string $path): void
         postalZone: '1000',
         cityName: 'Bruxelles',
         countryCode: 'BE',
-        electronicAddressScheme: '0106',
+        electronicAddressScheme: '0208',
         electronicAddress: '0477472701'
     );
     

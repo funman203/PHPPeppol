@@ -410,7 +410,6 @@ if ($invoice->isValid()) {
 - **BR-CO-13** : Cohérence des totaux
 - **BR-CO-14** : Taux > 0 pour catégorie S
 - **BR-CO-15** : Taux = 0 pour catégories Z, E, G, O
-- **BR-CO-25** : Date d'échéance OU conditions de paiement si montant > 0
 - **BR-CO-26** : N° TVA fournisseur obligatoire
 
 Plus les règles spécifiques **UBL-BE** :
