@@ -549,7 +549,7 @@ class XmlImporter
                 $id = self::getXPathValue($xpath, 'cbc:ID', null, $docNode);
                 if ($id !== null && $id !== '') {
                     $invoice->addExternalDocumentReference(
-                        new ExternalDocumentReference($uri, $id, $description, $documentType)
+                        new ExternalDocumentReference($id, $uri, $description, $documentType)
                     );
                 }
                 continue;
