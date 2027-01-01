@@ -109,7 +109,7 @@ class PeppolInvoice extends EN16931Invoice
             $flags |= JSON_PRETTY_PRINT;
         }
 
-        return json_encode($this->toArray(), $flags);
+        return json_encode($this->toArray(), $flags | JSON_THROW_ON_ERROR);
     }
 
     /**
