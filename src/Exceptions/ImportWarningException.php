@@ -59,12 +59,14 @@ class ImportWarningException extends \RuntimeException
      * Les clés vatBreakdown.* identifient les écarts de bases ou montants TVA
      * dans les TaxSubtotal.
      */
+    /** @return array<string, array{declared: float, calculated: float, diff: float}> */
     public function getWarnings(): array
    {
         return $this->warnings;
     }
 
     /** Champs invalides qui ont été chargés tels quels (BIC malformé, unitCode inconnu, etc.). */
+    /** @return array<string> */
     public function getAnomalies(): array
     {
         return $this->anomalies;
