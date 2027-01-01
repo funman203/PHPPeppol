@@ -10,6 +10,7 @@ use Peppol\Models\InvoiceLine;
 use Peppol\Models\VatBreakdown;
 use Peppol\Models\PaymentInfo;
 use Peppol\Models\AttachedDocument;
+use Peppol\Models\ExternalDocumentReference;
 use Peppol\Models\AllowanceCharge;
 
 /**
@@ -206,6 +207,11 @@ abstract class InvoiceBase implements \JsonSerializable
      * @var array<AttachedDocument> Documents joints (BG-24)
      */
     protected array $attachedDocuments = [];
+
+    /**
+     * @var array<ExternalDocumentReference> Références vers des documents externes (BG-24)
+     */
+    protected array $externalDocumentReferences = [];
 
     // =========================================================================
     // Totaux
@@ -801,6 +807,15 @@ abstract class InvoiceBase implements \JsonSerializable
         return $this;
     }
 
+    /**
+     * Ajoute une référence vers un document externe sans télécharger son contenu.
+     */
+    public function addExternalDocumentReference(ExternalDocumentReference $reference): self
+    {
+        $this->externalDocumentReferences[] = $reference;
+        return $this;
+    }
+
     // =========================================================================
     // Montant prépayé
     // =========================================================================
@@ -1380,6 +1395,10 @@ abstract class InvoiceBase implements \JsonSerializable
                 'mimeType' => $doc->getMimeType(),
                 'description' => $doc->getDescription(),
             ], $this->attachedDocuments),
+            'externalDocumentReferences' => array_map(
+                fn(ExternalDocumentReference $reference) => $reference->toArray(),
+                $this->externalDocumentReferences
+            ),
         ];
     }
 
@@ -1630,6 +1649,15 @@ abstract class InvoiceBase implements \JsonSerializable
     public function getAttachedDocuments(): array
     {
         return $this->attachedDocuments;
+    }
+
+    /**
+     * Retourne les références vers des documents externes (BG-24).
+     * @return array<ExternalDocumentReference>
+     */
+    public function getExternalDocumentReferences(): array
+    {
+        return $this->externalDocumentReferences;
     }
 
     /**
