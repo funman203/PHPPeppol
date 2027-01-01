@@ -1,27 +1,24 @@
-# Audit de couverture UBL / Peppol BIS Billing — suivi WIP
+# Notes approfondies sur la couverture UBL / Peppol — PHPPeppol
 
-> **Statut général :** WIP — cadrage et premières observations effectués ; audit exhaustif non commencé.  
-> **Dernière mise à jour :** 2027-01-01  
-> **Périmètre initial :** facture UBL 2.1 selon Peppol BIS Billing 3.0.  
-> **Règle de travail :** ce document est le journal de référence du chantier. Mettre à jour les statuts, constats, preuves et décisions au fil des travaux, plutôt que de conserver des constats uniquement dans les échanges.
+> **Statut :** document complémentaire, conservant les observations détaillées issues de la première passe du 2027-01-01.  
+> **Document de travail prioritaire :** [matrice pratique de couverture UBL](peppol-coverage-matrix.md).  
+> **Rôle de ce fichier :** garder les analyses plus approfondies (anomalies, règles BR, listes de codes, TVA, décimales, arrondis, validation XSD/Schematron) pour une sélection ultérieure des sujets réellement utiles.  
+> **Important :** les constats et pistes ci-dessous ne constituent pas une liste de corrections approuvées. Une fonctionnalité UBL absente n'est pas automatiquement à ajouter.
 
 ---
 
-## 1. Objectif
+## 1. Rôle de ces notes
 
-Établir une vision vérifiable de la capacité de PHPPeppol à représenter, importer, exporter et valider les informations d'une facture UBL conformément au profil Peppol BIS Billing 3.0.
+Ce fichier conserve le travail d'analyse détaillé effectué lors de la première passe. Il sert de référence secondaire lorsqu'un besoin concret apparaît, par exemple à la réception d'un XML tiers qui contient un champ peu courant ou présente une incohérence.
 
-Le travail doit permettre de répondre, pour chaque élément du tree :
+La priorité immédiate est la matrice pratique séparée : elle permet de voir rapidement quels champs sont représentés, importés et exportés. Les observations détaillées présentes ici sont à considérer comme un réservoir de pistes, pas comme un engagement à couvrir tout le tree UBL, toutes les règles Peppol ou toutes les options de validation.
 
-1. L'élément est-il représentable dans le modèle PHP ?
-2. La cardinalité du profil est-elle respectée par le modèle (élément absent, unique ou répétable) ?
-3. L'importateur lit-il correctement l'élément et ses attributs ?
-4. L'exportateur le produit-il au bon endroit, dans le bon ordre et avec les bons attributs ?
-5. Le contenu est-il vérifié (format, liste de codes, schemeID, checksum, décimales, etc.) ?
-6. Les règles de cohérence EN 16931 / Peppol qui concernent cet élément sont-elles vérifiées ?
-7. Existe-t-il des tests démontrant ces comportements ?
-
-Le résultat recherché n'est pas simplement une liste de propriétés PHP. Il doit montrer les écarts entre la norme et chacune des couches de la bibliothèque, avec des preuves permettant de les traiter ensuite.
+En particulier :
+- les écarts qui entraînent une perte de données à l'import méritent une attention particulière ;
+- les fonctionnalités propres à un cas spécialisé ou jamais rencontré peuvent rester hors périmètre ;
+- les règles BR sont des références pour choisir les validations utiles, pas une obligation de réimplémenter intégralement Schematron en PHP ;
+- les remarques sur les décimales et les arrondis sont conservées pour une analyse dédiée ;
+- toute correction fonctionnelle devra être décidée séparément et préserver le contrat du mode lenient ainsi que la source de vérité des montants importés.
 
 ## 2. Référentiel normatif et périmètre
 
@@ -45,21 +42,13 @@ La version 3.1.0, publiée le 2026-11-23 mais dont l'entrée en application est 
 
 Les liens non versionnés peuvent évoluer : noter la version réellement consultée et la date de consultation lors de chaque mise à jour importante.
 
-### 2.2 Périmètre fonctionnel
+### 2.2 Périmètre pratique retenu
 
-Inclus dans la première passe :
+La première cartographie vise les champs utiles aux factures réellement échangées, avec une attention particulière aux documents entrants provenant de logiciels tiers. Elle doit rendre visibles les champs courants, les pertes de données possibles et les limites de cardinalité.
 
-- le document racine Invoice et tous les groupes/éléments du tree Peppol BIS Billing 3.0 ;
-- les éléments UBL et attributs associés, y compris les attributs obligatoires ou conditionnels ;
-- les règles EN 16931 et Peppol applicables à une Invoice ;
-- l'import, l'export, le modèle et la validation PHP existants ;
-- les extensions belges lorsque le code les applique, mais identifiées séparément des règles génériques Peppol.
+Il n'est pas demandé de prendre en charge chaque élément facultatif ou spécialisé du tree UBL. La présence d'un champ dans la norme ne suffit pas à en faire une exigence d'implémentation. Les besoins liés au droit et aux usages belges sont prioritaires ; les cas internationaux ou très spécialisés seront examinés lorsqu'un besoin concret le justifie.
 
-À traiter comme périmètres liés, mais distincts :
-
-- **CreditNote** : la bibliothèque possède également un parcours d'avoir. Après l'audit Invoice, faire une passe parallèle à partir du tree CreditNote (ne pas supposer que le tree Invoice est interchangeable avec celui de CreditNote).
-- **UBL.BE** : inventorier les règles nationales et les restrictions propres au profil belge dans une section séparée.
-- **ApplicationResponse / DocumentResponse** : ces objets ne font pas partie de la couverture Invoice initiale.
+CreditNote reste un parcours lié mais distinct : ne pas déduire sa couverture de celle d'Invoice. Les règles UBL.BE seront considérées lorsqu'elles s'appliquent aux échanges visés. ApplicationResponse / DocumentResponse restent hors du périmètre actuel.
 
 ### 2.3 Ne pas confondre les niveaux normatifs
 
@@ -142,62 +131,15 @@ Conserver la distinction déjà établie dans PHPPeppol :
 
 Les nouveaux contrôles ne doivent pas détruire cette propriété du mode lenient. Documenter séparément les contrôles qui peuvent être exécutés sans recalcul et ceux qui nécessitent une référence calculée.
 
-## 4. Format de la matrice de couverture
+## 4. Organisation de la cartographie
 
-La matrice finale devra couvrir les éléments du tree, pas seulement les propriétés de InvoiceBase.
+La matrice opérationnelle est désormais maintenue dans [peppol-coverage-matrix.md](peppol-coverage-matrix.md). Elle privilégie les colonnes utiles à la décision immédiate : référence BT/BG, chemin UBL, représentation PHP, import, export et constat.
 
-Colonnes requises :
+Les anciennes observations plus détaillées restent dans ce fichier, notamment les validations de valeurs, les règles BR, les listes de codes et les types numériques. Elles ne doivent pas être interprétées comme des colonnes à compléter systématiquement pour chaque champ ni comme un objectif de couverture exhaustive.
 
-| Colonne | Contenu |
-|---|---|
-| Référence | BT / BG si disponible ; sinon identifiant syntaxique UBL |
-| Terme | Libellé métier officiel |
-| Chemin UBL | Chemin complet cac:/cbc: et attribut éventuel |
-| Cardinalité | Cardinalité de l'élément et contexte du groupe parent |
-| Modèle PHP | Classe / propriété / méthode ; absent ou cardinalité insuffisante |
-| Import | Absent / complet / partiel ; gestion des valeurs invalides |
-| Export | Absent / complet / partiel ; ordre et attributs inclus |
-| Validation valeur | Aucune / format / liste de codes / checksum / autre contrôle technique |
-| Validation métier | Règles BR / PEPPOL / nationales contrôlées |
-| Tests | Noms des tests ou fixtures qui démontrent le comportement |
-| État | Statut normalisé défini ci-dessous |
-| Écart / action | Description précise du manque ou de la décision |
+## 5. Étapes et progression de la première passe — notes historiques
 
-### 4.1 Statuts normalisés
-
-Employer ces statuts dans le document et la matrice :
-
-- **À auditer** : pas encore examiné.
-- **Absent** : aucune représentation ou prise en charge trouvée.
-- **Partiel** : une partie des informations est représentée, importée, exportée ou validée.
-- **Présent non vérifié** : le code semble le prendre en charge, mais l'absence de tests ou l'analyse incomplète empêche de conclure.
-- **Couvert et testé** : modèle, import/export et comportement pertinent sont démontrés par des tests.
-- **N/A** : élément non applicable au profil ou exclu du périmètre, avec justification.
-- **À confirmer** : documentation/code contradictoires ou incertitude sur le comportement réel.
-
-Ne pas attribuer « Couvert et testé » sur la seule base de l'existence d'une propriété. Vérifier également l'import, l'export, les cardinalités et les attributs associés.
-
-### 4.2 Échelle de validation des valeurs
-
-Pour chaque champ dont le contenu est normalisé, préciser le contrôle réellement effectué :
-
-- **Aucun** : aucune vérification propre au champ.
-- **Présence** : non vide / obligatoire contrôlé.
-- **Format** : forme syntaxique vérifiée (date, longueur, expression régulière, etc.).
-- **Liste** : appartenance à une liste de codes vérifiée.
-- **Checksum** : algorithme de contrôle vérifié.
-- **Contexte** : validité du code ou de l'identifiant vérifiée en tenant compte d'autres champs.
-- **Normatif** : contrôle correspondant à une règle officielle identifiée et testée.
-
-Plusieurs niveaux peuvent être renseignés lorsqu'ils sont indépendants. Toujours préciser la source/version de la liste de codes.
-
-Exemples de distinction à conserver :
-- une regex IBAN ne prouve pas la validité du checksum IBAN ;
-- deux lettres pour un pays ne prouvent pas l'appartenance à ISO 3166-1 alpha-2 ;
-- un code trouvé dans une liste locale n'est conforme que si cette liste correspond à la liste et à la version requises par le profil ;
-- le contrôle syntaxique d'un identifiant d'entreprise n'est pas nécessairement un contrôle légal de son existence.
-
-## 5. Étapes du chantier et progression
+> Les étapes et cases ci-dessous décrivent le travail initialement envisagé et les vérifications déjà effectuées. Elles ne définissent plus le périmètre prioritaire : commencer par la matrice pratique et ne reprendre un approfondissement que lorsqu'il répond à un besoin réel.
 
 ### Étape 0 — Cadrage et état initial
 
