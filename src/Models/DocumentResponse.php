@@ -36,7 +36,7 @@ class DocumentResponse
     private ?string $referenceIssueDate = null;
     /** @var list<ResponseStatus> */
     private array $statuses = [];
-    /** @var list<array{lineId: string|null, code: string|null, description: string, reasonCode: string|null, reasonCodeListId: string|null}> */
+    /** @var list<array{lineId: string|null, code: string|null, description: string, reasonCode: string|null, reasonCodeListId: string|null, reasonText: string|null}> */
     private array $lineResponses = [];
 
     public function __construct(string $responseCode, string $referenceId, ?string $description = null)
@@ -69,7 +69,8 @@ class DocumentResponse
         ?string $code = null,
         ?string $lineId = null,
         ?string $reasonCode = null,
-        ?string $reasonCodeListId = null
+        ?string $reasonCodeListId = null,
+        ?string $reasonText = null
     ): static {
         $this->lineResponses[] = [
             'lineId' => $lineId,
@@ -77,6 +78,7 @@ class DocumentResponse
             'description' => $description,
             'reasonCode' => $reasonCode,
             'reasonCodeListId' => $reasonCodeListId,
+            'reasonText' => $reasonText,
         ];
         return $this;
     }
@@ -123,6 +125,9 @@ class DocumentResponse
         foreach ($this->lineResponses as $line) {
             $reasons[] = ($line['reasonCode'] !== null ? '[' . $line['reasonCode'] . '] ' : ($line['code'] !== null ? '[' . $line['code'] . '] ' : ''))
                 . $line['description'];
+            if ($line['reasonText'] !== null) {
+                $reasons[] = $line['reasonText'];
+            }
         }
         return $reasons;
     }
