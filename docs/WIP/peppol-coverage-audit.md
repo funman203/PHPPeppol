@@ -921,14 +921,14 @@ Cette matrice est volontairement limitée aux éléments directs de l'Invoice et
 | BT-5 | cbc:DocumentCurrencyCode | documentCurrencyCode | Lecture initiale par XPath et constructeur | addDocumentHeader() | Tests de montants contrôlent currencyID, pas la couverture générale de BT-5 | Présent ; liste ISO limitée à auditer |
 | BT-6 | cbc:TaxCurrencyCode | Absent | Non lu ; élément racine non reconnu en lenient | Non exporté | Aucun test identifié | Absent |
 | BT-19 | cbc:AccountingCost | buyerAccountingReference | loadBasicData() | addDocumentHeader() | Aucun test ciblé identifié | Présent |
-| BT-10 | cbc:BuyerReference | buyerReference | loadBasicData() | addDocumentHeader() | Aucun test ciblé identifié | Présent |
+| BT-10 | cbc:BuyerReference | buyerReference | loadBasicData() | addDocumentHeader() | testRoundTripReferences | Présent |
 | BG-14 | cac:InvoicePeriod | invoicePeriodStartDate / invoicePeriodEndDate | loadBasicData() | addInvoicePeriod() | testRoundTripInvoicePeriod | Partiel : DescriptionCode / BT-8 non modélisé |
 | BT-13 / BT-14 | cac:OrderReference | purchaseOrderReference / salesOrderReference | loadBasicData() lit le premier ID et le premier SalesOrderID | addOrderReference() | testRoundTripReferences | Partiel : règle de sentinelle NA à vérifier ; pas d'extension de cardinalité nécessaire dans le tree |
 | BG-3 | cac:BillingReference | precedingInvoiceNumber / precedingInvoiceDate, une seule référence | loadBasicData() lit la première occurrence | addPrecedingInvoiceReference() émet une seule occurrence | testRoundTripReferences | Partiel : modèle et import/export ne couvrent pas 0..n |
 | BT-16 | cac:DespatchDocumentReference | despatchAdviceReference | loadBasicData() | addReferences() | Aucun test ciblé identifié | Présent pour l'occurrence autorisée |
 | BT-15 | cac:ReceiptDocumentReference | receivingAdviceReference | loadBasicData() | addReferences() | Aucun test ciblé identifié | Présent pour l'occurrence autorisée |
 | BT-17 | cac:OriginatorDocumentReference | Absent | Non lu et non listé dans knownInvoiceElements | Non exporté | Aucun test identifié | Absent |
-| BT-12 | cac:ContractDocumentReference | contractReference | loadBasicData() | addReferences() | Aucun test ciblé identifié | Présent pour l'occurrence autorisée |
+| BT-12 | cac:ContractDocumentReference | contractReference | loadBasicData() | addReferences() | testRoundTripReferences | Présent pour l'occurrence autorisée |
 | BG-24 | cac:AdditionalDocumentReference | attachedDocuments[] / AttachedDocument | Boucle sur les occurrences, mais uniquement si EmbeddedDocumentBinaryObject présent | Boucle sur les documents embarqués | Pas de test couvrant ExternalReference / URI ou conservation de l'ID | Partiel |
 | BT-11 | cac:ProjectReference | projectReference | loadBasicData() | addProjectReference() | testRoundTripReferences | Présent pour l'occurrence autorisée |
 | BG-4 | cac:AccountingSupplierParty | seller: Party | loadSeller() avec conditions de présence restrictives | addSellerParty() | Tests seller de XmlValidationTest et testRoundTripCompanyLegalForm | Partiel ; le groupe Party est sous-modélisé |
