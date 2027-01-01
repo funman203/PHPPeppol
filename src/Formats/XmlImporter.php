@@ -83,6 +83,10 @@ class XmlImporter
         }
 
         // Chargement du XML avec gestion d'erreurs
+        if ($xmlContent === '') {
+            throw new \InvalidArgumentException('Le contenu XML est vide');
+        }
+
         libxml_use_internal_errors(true);
         $xml = new \DOMDocument();
         if (!$xml->loadXML($xmlContent)) {
@@ -1264,7 +1268,7 @@ class XmlImporter
 
     /**
      * Exécute une requête XPath et transforme une expression invalide en exception.
-     * @return \DOMNodeList<\DOMNode>
+     * @return \DOMNodeList<\DOMNode|\DOMNameSpaceNode>
      */
     private static function queryNodes(\DOMXPath $xpath, string $query, ?\DOMNode $contextNode = null): \DOMNodeList
     {
