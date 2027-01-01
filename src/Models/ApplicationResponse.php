@@ -7,6 +7,8 @@ namespace Peppol\Models;
 use Peppol\Core\InvoiceBase;
 
 /**
+ * @phpstan-consistent-constructor
+ *
  * Modèle commun des transactions Peppol Invoice Response et Message Level Response.
  *
  * Les deux transactions utilisent le même agrégat UBL ApplicationResponse. Leur
