@@ -1950,3 +1950,30 @@ Ces différences constituent un risque fonctionnel important à confirmer par un
 
 Les corrections des PR #13 à #15 ferment les problèmes de regroupement et de construction des parties identifiés lors de la première passe. Les prochains sujets à examiner sont la couverture d'import CreditNote et les pertes silencieuses de pièces jointes. Les contrôles currencyID / devises étrangères restent documentés mais ne sont pas prioritaires compte tenu de leur rareté dans les flux actuels.
 
+
+
+---
+
+## 14. Prise en charge des réponses Peppol (ApplicationResponse)
+
+La PR #18 étend PHPPeppol au-delà des documents de facturation Invoice et CreditNote, avec la prise en charge des deux transactions Peppol 3.0 qui utilisent la racine UBL `ApplicationResponse` :
+
+- **Invoice Response 3.0** (`urn:fdc:peppol.eu:poacc:trns:invoice_response:3`) : réponse métier liée à une facture ou à une note de crédit.
+- **Message Level Response 3.0** (`urn:fdc:peppol.eu:poacc:trns:mlr:3`) : réponse technique au traitement d'un message Peppol, dont la référence vise l'identifiant du message d'origine et non le numéro de facture.
+
+Le modèle commun `ApplicationResponse distingue ces transactions de l'ancien profil IMR. La prise en charge fonctionnelle inclut :
+
+- import des deux types de messages depuis UBL ;
+- conservation des références documentaires et des informations de statut, dont les codes et textes de motif ;
+- conservation des diagnostics par ligne, notamment l'identifiant de ligne, le code, la description et les raisons associées ;
+- préservation des codes de réponse inconnus afin d'éviter une perte silencieuse lors de l'import ;
+- export XML et rendu HTML avec libellés français, néerlandais et anglais ;
+- un exemple d'utilisation couvrant l'import, la création, l'export et le rendu.
+
+### Couverture de tests et limites connues
+
+Les fixtures anonymisées `tests/fixtures/InvoiceResponse/accepted.xml` et `tests/fixtures/MessageLevelResponse/accepted.xml` couvrent les cas d'acceptation. Le rejet MLR et ses diagnostics sont couverts par un cas synthétique ; aucun exemple réel de rejet n'était disponible au moment de l'implémentation. Il restera utile de compléter les tests lorsqu'un message de rejet réel pourra être anonymisé, ainsi qu'avec des cas plus variés de réponses conditionnelles, de paiements et de réponses multiples.
+
+L'export XML et le rendu HTML sont implémentés, mais la bibliothèque ne réalise pas une validation complète des documents générés par les XSD et règles Schematron Peppol officiels. Cette validation normative complète reste hors périmètre, comme pour le reste de l'audit.
+
+Ces transactions constituent une famille documentaire distincte : leurs champs ne sont donc pas ajoutés aux tableaux BT/BG de la matrice Invoice/CreditNote. Leur prise en charge est décrite ici pour garder une vue d'ensemble des formats Peppol gérés par la bibliothèque.
