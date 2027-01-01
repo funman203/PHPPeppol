@@ -348,6 +348,114 @@ class RoundTripTest extends TestCase
         }
     }
 
+    public function testImportLenientKeepsInvoiceWhenDocumentAllowanceHasAmbiguousExemptionReason(): void
+    {
+        $original = new \\PeppolInvoice('INV-AMBIGUOUS-ALLOWANCE-001', '2025-03-15');
+        $original->setDueDate('2025-04-15');
+        $original->setSeller($this->makeParty('Vendeur SA', 'BE0123456789'));
+        $original->setBuyer($this->makeParty('Acheteur SPRL', 'BE0987654321'));
+        $original->addLine(
+            id: '1',
+            name: 'Livraison exonérée A',
+            quantity: 1.0,
+            unitCode: 'C62',
+            unitPrice: 100.00,
+            vatCategory: 'E',
+            vatRate: 0.0,
+            vatExemptionReason: 'VATEX-EU-132-1Q'
+        );
+        $original->addLine(
+            id: '2',
+            name: 'Livraison exonérée B',
+            quantity: 1.0,
+            unitCode: 'C62',
+            unitPrice: 100.00,
+            vatCategory: 'E',
+            vatRate: 0.0,
+            vatExemptionReason: 'VATEX-FR-CGI261D-1BIS'
+        );
+        $original->calculateTotals();
+
+        $xml = (new XmlExporter($original))->toUbl21();
+        $dom = new \\DOMDocument();
+        $this->assertTrue($dom->loadXML($xml));
+
+        $xpath = new \\DOMXPath($dom);
+        $xpath->registerNamespace('ubl', 'urn:oasis:names:specification:ubl:schema:xsd:Invoice-2');
+        $xpath->registerNamespace('cac', 'urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2');
+        $xpath->registerNamespace('cbc', 'urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2');
+
+        // Le XML attribue la remise à l'une des ventilations, mais le modèle
+        // ne peut pas retrouver cette association à partir des seules lignes.
+        $taxSubtotals = $xpath->query('/ubl:Invoice/cac:TaxTotal/cac:TaxSubtotal');
+        $this->assertSame(2, $taxSubtotals->length);
+        foreach ($taxSubtotals as $taxSubtotal) {
+            $reason = $xpath->query('cac:TaxCategory/cbc:TaxExemptionReasonCode', $taxSubtotal)->item(0);
+            $taxableAmount = $xpath->query('cbc:TaxableAmount', $taxSubtotal)->item(0);
+            $taxAmount = $xpath->query('cbc:TaxAmount', $taxSubtotal)->item(0);
+            $this->assertNotNull($reason);
+            $this->assertNotNull($taxableAmount);
+            $this->assertNotNull($taxAmount);
+            if ($reason->nodeValue === 'VATEX-EU-132-1Q') {
+                $taxableAmount->nodeValue = '90.00';
+            }
+        }
+
+        // La remise document réduit le total HT de 200 à 190 EUR.
+        foreach ([
+            '/ubl:Invoice/cac:LegalMonetaryTotal/cbc:TaxExclusiveAmount',
+            '/ubl:Invoice/cac:LegalMonetaryTotal/cbc:TaxInclusiveAmount',
+            '/ubl:Invoice/cac:LegalMonetaryTotal/cbc:PayableAmount',
+        ] as $query) {
+            $node = $xpath->query($query)->item(0);
+            $this->assertNotNull($node);
+            $node->nodeValue = '190.00';
+        }
+
+        $cacNs = 'urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2';
+        $cbcNs = 'urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2';
+        $allowance = $dom->createElementNS($cacNs, 'cac:AllowanceCharge');
+        $allowance->appendChild($dom->createElementNS($cbcNs, 'cbc:ChargeIndicator', 'false'));
+        $amount = $dom->createElementNS($cbcNs, 'cbc:Amount', '10.00');
+        $amount->setAttribute('currencyID', 'EUR');
+        $allowance->appendChild($amount);
+        $allowance->appendChild($dom->createElementNS($cbcNs, 'cbc:AllowanceChargeReason', 'Remise globale'));
+        $taxCategory = $dom->createElementNS($cacNs, 'cac:TaxCategory');
+        $taxCategory->appendChild($dom->createElementNS($cbcNs, 'cbc:ID', 'E'));
+        $taxCategory->appendChild($dom->createElementNS($cbcNs, 'cbc:Percent', '0.00'));
+        $taxCategory->appendChild($dom->createElementNS($cbcNs, 'cbc:TaxExemptionReasonCode', 'VATEX-EU-132-1Q'));
+        $allowance->appendChild($taxCategory);
+
+        $taxTotal = $xpath->query('/ubl:Invoice/cac:TaxTotal')->item(0);
+        $this->assertNotNull($taxTotal);
+        $taxTotal->parentNode->insertBefore($allowance, $taxTotal);
+
+        try {
+            \\PeppolInvoice::fromXml($dom->saveXML(), strict: false);
+            $this->fail('Une ambiguïté d’affectation TVA doit être signalée en mode lenient.');
+        } catch (\\Peppol\\Exceptions\\ImportWarningException $e) {
+            $imported = $e->getInvoice();
+
+            $this->assertSame([], $e->getWarnings(), 'Les ventilations partielles ne doivent pas être comparées.');
+            $this->assertCount(1, $e->getAnomalies());
+            $this->assertStringContainsString('AllowanceCharge document ambiguë', $e->getAnomalies()[0]);
+
+            $this->assertEqualsWithDelta(190.00, $imported->getTaxExclusiveAmount(), 0.001);
+            $this->assertEqualsWithDelta(190.00, $imported->getTaxInclusiveAmount(), 0.001);
+            $this->assertEqualsWithDelta(10.00, $imported->toArray()['totals']['sumOfAllowances'], 0.001);
+            $this->assertCount(1, $imported->getAllowanceCharges());
+
+            $breakdown = array_values($imported->getVatBreakdown());
+            $this->assertCount(2, $breakdown);
+            $basesByReason = [];
+            foreach ($breakdown as $vat) {
+                $basesByReason[$vat->getExemptionReason()] = $vat->getTaxableAmount();
+            }
+            $this->assertEqualsWithDelta(90.00, $basesByReason['VATEX-EU-132-1Q'], 0.001);
+            $this->assertEqualsWithDelta(100.00, $basesByReason['VATEX-FR-CGI261D-1BIS'], 0.001);
+        }
+    }
+
     // =========================================================================
     // Helpers
     // =========================================================================
