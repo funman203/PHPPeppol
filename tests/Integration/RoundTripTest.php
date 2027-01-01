@@ -541,8 +541,10 @@ class RoundTripTest extends TestCase
             $this->assertEqualsWithDelta(8.00, $imported->getSumOfAllowances(), 0.001);
             $this->assertEqualsWithDelta(7.00, $imported->getSumOfCharges(), 0.001);
             $this->assertEqualsWithDelta(95.00, $imported->getTaxExclusiveAmount(), 0.001);
-            $this->assertEqualsWithDelta(8.00, $imported->getImportedTotals()['allowanceTotal'], 0.001);
-            $this->assertEqualsWithDelta(7.00, $imported->getImportedTotals()['chargeTotal'], 0.001);
+            $importedTotals = $imported->getImportedTotals();
+            $this->assertNotNull($importedTotals);
+            $this->assertEqualsWithDelta(8.00, $importedTotals['allowanceTotal'], 0.001);
+            $this->assertEqualsWithDelta(7.00, $importedTotals['chargeTotal'], 0.001);
         }
     }
 
