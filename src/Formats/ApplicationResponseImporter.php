@@ -6,214 +6,160 @@ namespace Peppol\Formats;
 
 use Peppol\Models\ApplicationResponse;
 use Peppol\Models\DocumentResponse;
+use Peppol\Models\ResponseStatus;
 
-/**
- * Importateur XML ApplicationResponse UBL 2.1
- *
- * Parse un document ApplicationResponse (MLR ou IMR) et retourne
- * un objet ApplicationResponse prêt à l'emploi.
- *
- * @package Peppol\Formats
- */
+/** Importateur UBL ApplicationResponse pour Invoice Response et MLR. */
 class ApplicationResponseImporter
 {
-    // =========================================================================
-    // Point d'entrée
-    // =========================================================================
+    private const NS_AR = 'urn:oasis:names:specification:ubl:schema:xsd:ApplicationResponse-2';
+    private const NS_CAC = 'urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2';
+    private const NS_CBC = 'urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2';
 
-    /**
-     * Parse un XML ApplicationResponse (MLR ou IMR)
-     *
-     * @param string $xmlContent Contenu XML ou chemin de fichier
-     * @return ApplicationResponse
-     * @throws \InvalidArgumentException Si le XML est invalide ou incomplet
-     */
     public static function fromXml(string $xmlContent): ApplicationResponse
     {
-        // Lecture fichier si chemin fourni
-        if (file_exists($xmlContent)) {
-            $xmlContent = file_get_contents($xmlContent);
-            if ($xmlContent === false) {
+        if (!str_starts_with(ltrim($xmlContent), '<') && is_file($xmlContent)) {
+            $file = file_get_contents($xmlContent);
+            if ($file === false) {
                 throw new \InvalidArgumentException('Impossible de lire le fichier XML');
             }
+            $xmlContent = $file;
         }
-
-        if ($xmlContent === '') {
+        if (trim($xmlContent) === '') {
             throw new \InvalidArgumentException('Le contenu XML est vide');
         }
 
-        libxml_use_internal_errors(true);
-        $dom = new \DOMDocument();
-        if (!$dom->loadXML($xmlContent)) {
-            $errors = libxml_get_errors();
+        $previous = libxml_use_internal_errors(true);
+        try {
+            $dom = new \DOMDocument();
+            if (!$dom->loadXML($xmlContent, LIBXML_NONET)) {
+                $errors = libxml_get_errors();
+                throw new \InvalidArgumentException('XML invalide : ' . trim($errors[0]->message ?? 'Erreur inconnue'));
+            }
+        } finally {
             libxml_clear_errors();
-            throw new \InvalidArgumentException(
-                'XML invalide : ' . ($errors[0]->message ?? 'Erreur inconnue')
-            );
+            libxml_use_internal_errors($previous);
+        }
+
+        $root = $dom->documentElement;
+        if ($root === null || $root->localName !== 'ApplicationResponse' || $root->namespaceURI !== self::NS_AR) {
+            throw new \InvalidArgumentException('Le document doit être un UBL ApplicationResponse dans le namespace attendu');
         }
 
         $xpath = new \DOMXPath($dom);
-        $xpath->registerNamespace('ar',  'urn:oasis:names:specification:ubl:schema:xsd:ApplicationResponse-2');
-        $xpath->registerNamespace('cac', 'urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2');
-        $xpath->registerNamespace('cbc', 'urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2');
+        $xpath->registerNamespace('ar', self::NS_AR);
+        $xpath->registerNamespace('cac', self::NS_CAC);
+        $xpath->registerNamespace('cbc', self::NS_CBC);
 
-        // Vérification élément racine
-        $root = $dom->documentElement;
-        if ($root === null || $root->localName !== 'ApplicationResponse') {
-            throw new \InvalidArgumentException(
-                'Le document XML doit avoir un élément racine <ApplicationResponse>'
-            );
+        $id = self::value($xpath, '/ar:ApplicationResponse/cbc:ID');
+        $date = self::value($xpath, '/ar:ApplicationResponse/cbc:IssueDate');
+        $customization = self::value($xpath, '/ar:ApplicationResponse/cbc:CustomizationID');
+        $profile = self::value($xpath, '/ar:ApplicationResponse/cbc:ProfileID');
+        if ($id === null || $date === null || $customization === null || $profile === null) {
+            throw new \InvalidArgumentException('ApplicationResponse invalide : ID, IssueDate, CustomizationID et ProfileID sont requis');
         }
 
-        // Champs obligatoires
-        $id          = self::xval($xpath, '//cbc:ID');
-        $issueDate   = self::xval($xpath, '//cbc:IssueDate');
-        $customizationId = self::xval($xpath, '//cbc:CustomizationID', ApplicationResponse::CUSTOMIZATION_IMR);
-        $profileId   = self::xval($xpath, '//cbc:ProfileID', ApplicationResponse::PROFILE_IMR);
-
-        if (!$id || !$issueDate) {
-            throw new \InvalidArgumentException(
-                'ApplicationResponse invalide : cbc:ID et cbc:IssueDate sont obligatoires'
-            );
-        }
-
-        $ar = new ApplicationResponse(
-            $id,
-            $issueDate,
-            $customizationId ?? ApplicationResponse::CUSTOMIZATION_IMR,
-            $profileId ?? ApplicationResponse::PROFILE_IMR
-        );
-
-        // Heure d'émission
-        $issueTime = self::xval($xpath, '//cbc:IssueTime');
-        if ($issueTime) {
-            $ar->setIssueTime($issueTime);
-        }
-
-        // Parties
+        $ar = new ApplicationResponse($id, $date, $customization, $profile);
+        $ar->setIssueTime(self::value($xpath, '/ar:ApplicationResponse/cbc:IssueTime'));
+        $ar->setNote(self::value($xpath, '/ar:ApplicationResponse/cbc:Note'));
         self::loadParty($xpath, $ar, 'SenderParty', 'setSenderParty');
         self::loadParty($xpath, $ar, 'ReceiverParty', 'setReceiverParty');
 
-        // DocumentResponse(s)
-        $docResponseNodes = $xpath->query('//cac:DocumentResponse');
-        if (!$docResponseNodes || $docResponseNodes->length === 0) {
-            throw new \InvalidArgumentException(
-                'ApplicationResponse invalide : au moins un cac:DocumentResponse est requis'
-            );
+        $nodes = $xpath->query('/ar:ApplicationResponse/cac:DocumentResponse');
+        if ($nodes === false || $nodes->length === 0) {
+            throw new \InvalidArgumentException('ApplicationResponse invalide : au moins un cac:DocumentResponse est requis');
         }
-
-        foreach ($docResponseNodes as $drNode) {
-            if (!$drNode instanceof \DOMElement) {
-                continue;
-            }
-            $dr = self::parseDocumentResponse($xpath, $drNode);
-            if ($dr !== null) {
-                $ar->addDocumentResponse($dr);
+        foreach ($nodes as $node) {
+            if ($node instanceof \DOMElement) {
+                $ar->addDocumentResponse(self::parseDocumentResponse($xpath, $node));
             }
         }
-
         return $ar;
     }
 
-    // =========================================================================
-    // Parsing DocumentResponse
-    // =========================================================================
-
-    private static function parseDocumentResponse(\DOMXPath $xpath, \DOMNode $node): ?DocumentResponse
+    private static function parseDocumentResponse(\DOMXPath $xpath, \DOMElement $node): DocumentResponse
     {
-        $responseCode = self::xval($xpath, 'cac:Response/cbc:ResponseCode', null, $node);
-        $referenceId  = self::xval($xpath, 'cac:DocumentReference/cbc:ID', null, $node);
-
-        if (!$responseCode || !$referenceId) {
-            return null; // DocumentResponse incomplet — ignoré
+        $code = self::value($xpath, 'cac:Response/cbc:ResponseCode', $node);
+        $reference = self::value($xpath, 'cac:DocumentReference/cbc:ID', $node);
+        if ($code === null || $reference === null) {
+            throw new \InvalidArgumentException('DocumentResponse incomplet : ResponseCode et DocumentReference/ID sont requis');
         }
 
-        try {
-            $description = self::xval($xpath, 'cac:Response/cbc:Description', null, $node);
-            $dr = new DocumentResponse($responseCode, $referenceId, $description);
-        } catch (\InvalidArgumentException $e) {
-            return null;
+        $dr = new DocumentResponse($code, $reference, self::value($xpath, 'cac:Response/cbc:Description', $node));
+        $dr->setReferenceTypeCode(self::value($xpath, 'cac:DocumentReference/cbc:DocumentTypeCode', $node));
+        $dr->setReferenceUuid(self::value($xpath, 'cac:DocumentReference/cbc:UUID', $node));
+        $dr->setReferenceIssueDate(self::value($xpath, 'cac:DocumentReference/cbc:IssueDate', $node));
+
+        $statusNodes = $xpath->query('cac:Response/cac:Status', $node);
+        if ($statusNodes !== false) {
+            foreach ($statusNodes as $statusNode) {
+                if (!$statusNode instanceof \DOMElement) {
+                    continue;
+                }
+                $reasonCodeNode = self::node($xpath, 'cbc:StatusReasonCode', $statusNode);
+                $dr->addStatus(new ResponseStatus(
+                    self::value($xpath, 'cbc:StatusReasonCode', $statusNode),
+                    $reasonCodeNode instanceof \DOMElement ? ($reasonCodeNode->getAttribute('listID') ?: null) : null,
+                    self::value($xpath, 'cbc:StatusReason', $statusNode),
+                    self::value($xpath, 'cbc:Condition', $statusNode),
+                    self::value($xpath, 'cbc:EffectiveDate', $statusNode)
+                ));
+            }
         }
 
-        // Type de document référencé
-        $typeCode = self::xval($xpath, 'cac:DocumentReference/cbc:DocumentTypeCode', null, $node);
-        if ($typeCode) {
-            $dr->setReferenceTypeCode($typeCode);
-        }
-
-        // UUID du document référencé
-        $uuid = self::xval($xpath, 'cac:DocumentReference/cbc:UUID', null, $node);
-        if ($uuid) {
-            $dr->setReferenceUuid($uuid);
-        }
-
-        // LineResponse(s) — erreurs détaillées
         $lineNodes = $xpath->query('cac:LineResponse', $node);
-        if ($lineNodes) {
+        if ($lineNodes !== false) {
             foreach ($lineNodes as $lineNode) {
                 if (!$lineNode instanceof \DOMElement) {
                     continue;
                 }
-                $lineDesc = self::xval($xpath, 'cac:Response/cbc:Description', null, $lineNode);
-                $lineCode = self::xval($xpath, 'cac:Response/cbc:ResponseCode', null, $lineNode);
-                if ($lineDesc) {
-                    $dr->addLineResponse($lineDesc, $lineCode);
+                $lineId = self::value($xpath, 'cac:LineReference/cbc:LineID', $lineNode);
+                $lineCode = self::value($xpath, 'cac:Response/cbc:ResponseCode', $lineNode);
+                $lineDescription = self::value($xpath, 'cac:Response/cbc:Description', $lineNode);
+                $reasonNode = self::node($xpath, 'cac:Response/cac:Status/cbc:StatusReasonCode', $lineNode);
+                $reasonCode = self::value($xpath, 'cac:Response/cac:Status/cbc:StatusReasonCode', $lineNode);
+                $reasonText = self::value($xpath, 'cac:Response/cac:Status/cbc:StatusReason', $lineNode);
+                if ($lineCode !== null || $lineDescription !== null || $reasonCode !== null || $reasonText !== null || $lineId !== null) {
+                    $dr->addLineResponse(
+                        $lineDescription ?? $reasonText ?? '',
+                        $lineCode,
+                        $lineId,
+                        $reasonCode,
+                        $reasonNode instanceof \DOMElement ? ($reasonNode->getAttribute('listID') ?: null) : null,
+                        $reasonText
+                    );
                 }
             }
         }
-
         return $dr;
     }
 
-    // =========================================================================
-    // Parsing parties
-    // =========================================================================
-
-    private static function loadParty(
-        \DOMXPath $xpath,
-        ApplicationResponse $ar,
-        string $elementName,
-        string $setterMethod
-    ): void {
-        $basePath = "//cac:{$elementName}";
-
-        $name = self::xval($xpath, "{$basePath}/cac:PartyName/cbc:Name")
-             ?? self::xval($xpath, "{$basePath}/cac:PartyLegalEntity/cbc:RegistrationName")
-             ?? '';
-
-        $endpointNodes = $xpath->query("{$basePath}/cbc:EndpointID");
-        $endpointNode = $endpointNodes !== false ? $endpointNodes->item(0) : null;
-        $endpointId     = null;
-        $endpointScheme = null;
-
-        if ($endpointNode !== null) {
-            $endpointId = trim($endpointNode->nodeValue ?? '');
-            $endpointScheme = ($endpointNode instanceof \DOMElement)
-                ? ($endpointNode->getAttribute('schemeID') ?: null)
-                : null;
-        }
-
+    private static function loadParty(\DOMXPath $xpath, ApplicationResponse $ar, string $element, string $setter): void
+    {
+        $base = '/ar:ApplicationResponse/cac:' . $element;
+        $name = self::value($xpath, $base . '/cac:PartyName/cbc:Name')
+            ?? self::value($xpath, $base . '/cac:PartyLegalEntity/cbc:RegistrationName')
+            ?? '';
+        $endpoint = self::node($xpath, $base . '/cbc:EndpointID');
+        $endpointId = $endpoint?->nodeValue;
+        $scheme = $endpoint instanceof \DOMElement ? ($endpoint->getAttribute('schemeID') ?: null) : null;
         if ($name !== '' || $endpointId !== null) {
-            $ar->$setterMethod($name, $endpointId, $endpointScheme);
+            $ar->$setter(trim($name), $endpointId !== null ? trim($endpointId) : null, $scheme);
         }
     }
 
-    // =========================================================================
-    // Helper XPath
-    // =========================================================================
-
-    private static function xval(
-        \DOMXPath $xpath,
-        string $query,
-        ?string $default = null,
-        ?\DOMNode $context = null
-    ): ?string {
-        $nodes = $context ? $xpath->query($query, $context) : $xpath->query($query);
-        if ($nodes !== false && $nodes->length > 0) {
-            $node = $nodes->item(0);
-            $val = trim($node->nodeValue ?? '');
-            return $val !== '' ? $val : $default;
+    private static function value(\DOMXPath $xpath, string $query, ?\DOMNode $context = null): ?string
+    {
+        $node = self::node($xpath, $query, $context);
+        if ($node === null) {
+            return null;
         }
-        return $default;
+        $value = trim($node->nodeValue ?? '');
+        return $value !== '' ? $value : null;
+    }
+
+    private static function node(\DOMXPath $xpath, string $query, ?\DOMNode $context = null): \DOMNode|\DOMNameSpaceNode|null
+    {
+        $nodes = $xpath->query($query, $context);
+        return $nodes !== false ? $nodes->item(0) : null;
     }
 }

@@ -46,10 +46,11 @@ class ApplicationResponseTest extends TestCase
         }
     }
 
-    public function testDocumentResponseCodeInvalide(): void
+    public function testDocumentResponsePreservesUnknownCode(): void
     {
-        $this->expectException(\InvalidArgumentException::class);
-        new DocumentResponse('XX', 'INV-001');
+        $dr = new DocumentResponse('XX', 'INV-001');
+        $this->assertSame('XX', $dr->getResponseCode());
+        $this->assertSame('XX', $dr->getStatusLabel());
     }
 
     public function testDocumentResponseReferenceVide(): void
@@ -193,7 +194,7 @@ class ApplicationResponseTest extends TestCase
 
         $dr = new DocumentResponse('RE', 'INV-2025-001', 'Facture non conforme');
         $dr->setReferenceTypeCode('380');
-        $dr->addLineResponse('Numéro de TVA manquant', 'BT-31');
+        $dr->addLineResponse('Numéro de TVA manquant', 'BT-31', '1');
         $ar->addDocumentResponse($dr);
 
         $exporter = new ApplicationResponseExporter();
