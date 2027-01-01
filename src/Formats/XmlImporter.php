@@ -943,7 +943,7 @@ class XmlImporter
             $standardItemNodes = self::queryNodes($xpath, 'cac:Item/cac:StandardItemIdentification/cbc:ID', $lineNode);
             if ($standardItemNodes->length > 0) {
                 $standardItemNode = $standardItemNodes->item(0);
-                $standardItemId = trim($standardItemNode?->nodeValue ?? '');
+                $standardItemId = trim($standardItemNode->nodeValue ?? '');
                 $standardSchemeId = ($standardItemNode instanceof \DOMElement) ? ($standardItemNode->getAttribute('schemeID') ?: '0160') : '0160';
                 if ($standardItemId !== '') {
                     $line->setStandardItemId($standardItemId, $standardSchemeId);
@@ -954,7 +954,7 @@ class XmlImporter
             $classificationNodes = self::queryNodes($xpath, 'cac:Item/cac:CommodityClassification/cbc:ItemClassificationCode', $lineNode);
             if ($classificationNodes->length > 0) {
                 $classificationNode = $classificationNodes->item(0);
-                $classificationCode = trim($classificationNode?->nodeValue ?? '');
+                $classificationCode = trim($classificationNode->nodeValue ?? '');
                 $listId = ($classificationNode instanceof \DOMElement) ? ($classificationNode->getAttribute('listID') ?: 'STI') : 'STI';
                 if ($classificationCode !== '') {
                     $line->setItemClassificationCode($classificationCode, $listId);
@@ -1296,7 +1296,7 @@ class XmlImporter
         $nodes = self::queryNodes($xpath, $query, $contextNode);
 
         if ($nodes->length > 0) {
-            $value = trim($nodes->item(0)?->nodeValue ?? '');
+            $value = trim($nodes->item(0)->nodeValue ?? '');
             return $value !== '' ? $value : $default;
         }
 
