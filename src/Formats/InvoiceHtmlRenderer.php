@@ -649,7 +649,7 @@ class InvoiceHtmlRenderer
             $a->getAdditionalStreetName(),
             trim($a->getPostalZone() . ' ' . $a->getCityName()),
             $a->getCountryCode(),
-        ], static fn(string $part): bool => $part !== '');
+        ], static fn(?string $part): bool => $part !== null && $part !== '');
         if ($parts !== []) {
             $html .= '<div class="pep-party-addr">' . implode('<br>', array_map([$this, 'e'], $parts)) . '</div>';
         }
