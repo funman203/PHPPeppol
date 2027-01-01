@@ -56,6 +56,9 @@ class InvoiceLine {
      */
     private float $vatRate;
 
+    /** @var string|null Motif d'exonération TVA (BT-121) */
+    private ?string $vatExemptionReason = null;
+
     /**
      * @var string|null Description détaillée (BT-154)
      */
@@ -286,6 +289,24 @@ class InvoiceLine {
         $this->lineVatAmount = round($this->lineAmount * ($this->vatRate / 100), 2);
     }
 
+    /** Définit le motif d'exonération TVA propre à cette ligne (BT-121). */
+    public function setVatExemptionReason(?string $reason): self {
+        if ($reason !== null && !in_array($this->vatCategory, ['E', 'AE', 'K', 'G', 'O'], true)) {
+            throw new \InvalidArgumentException(
+                "Un motif d'exonération ne peut être défini que pour les catégories E, AE, K, G ou O"
+            );
+        }
+        if ($reason !== null && !$this->validateKeyExists($reason, InvoiceConstants::VAT_EXEMPTION_REASONS)) {
+            throw new \InvalidArgumentException("Code raison d'exonération invalide");
+        }
+        $this->vatExemptionReason = $reason;
+        return $this;
+    }
+
+    public function getVatExemptionReason(): ?string {
+        return $this->vatExemptionReason;
+    }
+
     /**
      * Ajoute une remise ou majoration au niveau ligne (BG-28)
      *
@@ -461,6 +482,7 @@ class InvoiceLine {
             'lineAmount' => $this->lineAmount,
             'vatCategory' => $this->vatCategory,
             'vatRate' => $this->vatRate,
+            'vatExemptionReason' => $this->vatExemptionReason,
             'lineVatAmount' => $this->lineVatAmount,
             'sumOfLineAllowances' => $this->sumOfLineAllowances,
             'sumOfLineCharges' => $this->sumOfLineCharges,

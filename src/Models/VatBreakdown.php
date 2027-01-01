@@ -70,13 +70,13 @@ class VatBreakdown
 
     /**
      * Crée une clé unique pour cette ventilation
-     * Utilisé pour regrouper les lignes par catégorie et taux
+     * Utilisé pour regrouper les lignes par catégorie, taux et motif d'exonération
      * 
      * @return string
      */
     public function getKey(): string
     {
-        return $this->category . '_' . $this->rate;
+        return $this->category . '_' . $this->rate . '_' . ($this->exemptionReason ?? '');
     }
 
     /**

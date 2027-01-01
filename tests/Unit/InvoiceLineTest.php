@@ -58,6 +58,27 @@ protected function setUp(): void
         $this->assertEqualsWithDelta(235.00, $this->line->getLineAmount(), 0.01);
     }
 
+    public function testVatExemptionReasonGetSet(): void
+    {
+        $line = new InvoiceLine('2', 'Livraison', 1.0, 'C62', 100.00, 'K', 0.0);
+        $this->assertNull($line->getVatExemptionReason());
+        $this->assertSame($line, $line->setVatExemptionReason('VATEX-EU-IC'));
+        $this->assertSame('VATEX-EU-IC', $line->getVatExemptionReason());
+    }
+
+    public function testVatExemptionReasonInterditPourCategorieStandard(): void
+    {
+        $this->expectException(\InvalidArgumentException::class);
+        $this->line->setVatExemptionReason('VATEX-EU-IC');
+    }
+
+    public function testVatExemptionReasonInvalide(): void
+    {
+        $line = new InvoiceLine('2', 'Livraison', 1.0, 'C62', 100.00, 'K', 0.0);
+        $this->expectException(\InvalidArgumentException::class);
+        $line->setVatExemptionReason('VATEX-INVALID');
+    }
+
     // -------------------------------------------------------------------------
     // BT-127 — Note de ligne
     // -------------------------------------------------------------------------

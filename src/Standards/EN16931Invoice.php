@@ -26,14 +26,6 @@ use Peppol\Models\AttachedDocument;
 class EN16931Invoice extends InvoiceBase
 {
     /**
-     * @var string|null Raison d'exonération de TVA (BT-121)
-     *                  Obligatoire si catégorie TVA = E, AE, K, G ou O
-     *
-     * @see InvoiceConstants::VAT_EXEMPTION_REASONS
-     */
-    protected ?string $vatExemptionReason = null;
-
-    /**
      * Crée une facture EN 16931 avec des méthodes helper simplifiées
      * 
      * @param string $invoiceNumber
@@ -137,6 +129,7 @@ class EN16931Invoice extends InvoiceBase
      * @param string $vatCategory Catégorie TVA
      * @param float $vatRate Taux TVA
      * @param string|null $description Description
+     * @param string|null $vatExemptionReason Code motif d'exonération TVA (BT-121)
      * @return static
      */
     public function addLine(
@@ -147,7 +140,8 @@ class EN16931Invoice extends InvoiceBase
         float $unitPrice,
         string $vatCategory,
         float $vatRate,
-        ?string $description = null
+        ?string $description = null,
+        ?string $vatExemptionReason = null
     ): static {
         $line = new InvoiceLine(
             $id,
@@ -159,8 +153,11 @@ class EN16931Invoice extends InvoiceBase
             $vatRate,
             $description
         );
-        
-        return $this->addInvoiceLine($line);
+        if ($vatExemptionReason !== null) {
+            $line->setVatExemptionReason($vatExemptionReason);
+        }
+        $this->addInvoiceLine($line);
+        return $this;
     }
     
     /**
@@ -192,13 +189,6 @@ class EN16931Invoice extends InvoiceBase
             $errors[] = "BR-CO-25: Date d'échéance ou conditions de paiement obligatoires si montant > 0";
         }
 
-        // Raison d'exonération TVA obligatoire pour les catégories concernées
-        foreach ($this->vatBreakdown as $vat) {
-            if ($vat->requiresExemptionReason() && empty($this->vatExemptionReason)) {
-                $errors[] = "Raison d'exonération TVA obligatoire pour catégorie " . $vat->getCategory();
-            }
-        }
-
         return $errors;
     }
     
@@ -222,66 +212,5 @@ class EN16931Invoice extends InvoiceBase
         return InvoiceConstants::PROFILE_PEPPOL;
     }
 
-    /**
-     * Définit la raison d'exonération de TVA
-     *
-     * Obligatoire si une catégorie de TVA requérant une exonération est présente :
-     * E (exonéré), AE (autoliquidation), K (intracommunautaire), G (exportation), O (hors champ)
-     *
-     * Applique automatiquement la raison à toutes les ventilations TVA qui en ont besoin.
-     *
-     * @param string $exemptionReason Code selon InvoiceConstants::VAT_EXEMPTION_REASONS
-     * @return self
-     * @throws \InvalidArgumentException Si le code n'est pas dans la liste des codes reconnus
-     *
-     * @see InvoiceConstants::VAT_EXEMPTION_REASONS
-     */
-    public function setVatExemptionReason(string $exemptionReason): self
-    {
-        if (!$this->validateKeyExists($exemptionReason, InvoiceConstants::VAT_EXEMPTION_REASONS)) {
-            throw new \InvalidArgumentException(
-                "Code raison d'exonération invalide. Codes valides: " .
-                implode(', ', array_keys(InvoiceConstants::VAT_EXEMPTION_REASONS))
-            );
-        }
 
-        $this->vatExemptionReason = $exemptionReason;
-
-        // Propagation vers les ventilations TVA qui requiresExemptionReason()
-        foreach ($this->vatBreakdown as $vat) {
-            if ($vat->requiresExemptionReason()) {
-                $vat->setExemptionReason($exemptionReason);
-            }
-        }
-
-        return $this;
-    }
-
-    /**
-     * Retourne la raison d'exonération de TVA (BT-121), ou null si non définie
-     *
-     * @return string|null
-     */
-    public function getVatExemptionReason(): ?string
-    {
-        return $this->vatExemptionReason;
-    }
-
-    /**
-     * Retourne la facture sous forme de tableau, incluant la raison d'exonération TVA (BT-121)
-     *
-     * @return array<string, mixed>
-     */
-    public function toArray(): array
-    {
-        $data = parent::toArray();
-        $data['vatExemptionReason'] = $this->vatExemptionReason;
-
-        return $data;
-    }
-    
-
-    
-    
-    
 }

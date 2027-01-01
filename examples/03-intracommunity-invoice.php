@@ -77,7 +77,8 @@ $invoice->addLine(
     unitPrice: 2500.00,
     vatCategory: 'K', // K = Intracommunautaire
     vatRate: 0.0, // TVA à 0% (autoliquidation par le client)
-    description: 'Machines industrielles haute performance avec garantie 2 ans'
+    description: 'Machines industrielles haute performance avec garantie 2 ans',
+    vatExemptionReason: 'VATEX-EU-IC'
 );
 
 $invoice->addLine(
@@ -88,7 +89,8 @@ $invoice->addLine(
     unitPrice: 45.00,
     vatCategory: 'K', // K = Intracommunautaire
     vatRate: 0.0,
-    description: 'Kit de pièces de rechange pour machines A500'
+    description: 'Kit de pièces de rechange pour machines A500',
+    vatExemptionReason: 'VATEX-EU-IC'
 );
 
 $invoice->addLine(
@@ -99,15 +101,11 @@ $invoice->addLine(
     unitPrice: 800.00,
     vatCategory: 'K', // K = Intracommunautaire
     vatRate: 0.0,
-    description: 'Formation sur site - 2 jours pour 5 techniciens'
+    description: 'Formation sur site - 2 jours pour 5 techniciens',
+    vatExemptionReason: 'VATEX-EU-IC'
 );
 
-// ========== RAISON D'EXONÉRATION TVA ==========
-
-echo "Définition de la raison d'exonération de TVA...\n";
-
-// Obligatoire pour les catégories E, AE, K, G, O
-$invoice->setVatExemptionReason('VATEX-EU-IC'); // Livraison intracommunautaire
+// Le motif d'exonération est défini directement sur la ligne concernée.
 
 // ========== INFORMATIONS DE PAIEMENT ==========
 

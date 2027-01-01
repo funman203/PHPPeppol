@@ -104,6 +104,67 @@ class InvoiceBaseTest extends TestCase
         $this->assertEqualsWithDelta(605.00, $this->invoice->getPayableAmount(), 0.01);
     }
 
+    public function testMotifsExonerationDistinctsCreentDeuxVentilations(): void
+    {
+        $this->invoice->addLine(
+            id: '1', name: 'Livraison exonérée 1', quantity: 1.0, unitCode: 'C62',
+            unitPrice: 100.00, vatCategory: 'E', vatRate: 0.0,
+            vatExemptionReason: 'VATEX-EU-79-C'
+        );
+        $this->invoice->addLine(
+            id: '2', name: 'Livraison exonérée 2', quantity: 1.0, unitCode: 'C62',
+            unitPrice: 200.00, vatCategory: 'E', vatRate: 0.0,
+            vatExemptionReason: 'VATEX-EU-132'
+        );
+        $this->invoice->calculateTotals();
+
+        $breakdowns = $this->invoice->getVatBreakdown();
+        $this->assertCount(2, $breakdowns);
+        $this->assertSame(
+            ['VATEX-EU-79-C', 'VATEX-EU-132'],
+            array_map(static fn($vat) => $vat->getExemptionReason(), array_values($breakdowns))
+        );
+    }
+
+    public function testRemiseDocumentReutiliseLaVentilationExonereeUnique(): void
+    {
+        $this->invoice->addLine(
+            id: '1', name: 'Livraison intracommunautaire', quantity: 1.0, unitCode: 'C62',
+            unitPrice: 100.00, vatCategory: 'K', vatRate: 0.0,
+            vatExemptionReason: 'VATEX-EU-IC'
+        );
+        $this->invoice->addAllowanceCharge(
+            AllowanceCharge::createAllowance(amount: 10.00, vatCategory: 'K', vatRate: 0.0)
+        );
+
+        $this->invoice->calculateTotals();
+        $breakdowns = array_values($this->invoice->getVatBreakdown());
+
+        $this->assertCount(1, $breakdowns);
+        $this->assertSame('VATEX-EU-IC', $breakdowns[0]->getExemptionReason());
+        $this->assertEqualsWithDelta(90.00, $breakdowns[0]->getTaxableAmount(), 0.01);
+    }
+
+    public function testRemiseDocumentRefusePlusieursMotifsExoneresPossibles(): void
+    {
+        $this->invoice->addLine(
+            id: '1', name: 'Livraison exonérée 1', quantity: 1.0, unitCode: 'C62',
+            unitPrice: 100.00, vatCategory: 'E', vatRate: 0.0,
+            vatExemptionReason: 'VATEX-EU-79-C'
+        );
+        $this->invoice->addLine(
+            id: '2', name: 'Livraison exonérée 2', quantity: 1.0, unitCode: 'C62',
+            unitPrice: 100.00, vatCategory: 'E', vatRate: 0.0,
+            vatExemptionReason: 'VATEX-EU-132'
+        );
+        $this->invoice->addAllowanceCharge(
+            AllowanceCharge::createAllowance(amount: 10.00, vatCategory: 'E', vatRate: 0.0)
+        );
+
+        $this->expectException(\InvalidArgumentException::class);
+        $this->invoice->calculateTotals();
+    }
+
     public function testCalculTotauxAvecRemiseDocument(): void
     {
         $this->invoice->addInvoiceLine($this->makeLine('1', 1.0, 1000.00, 'S', 21.0));

@@ -218,11 +218,11 @@ $invoice3->addLine(
     unitCode: 'C62',
     unitPrice: 150.00,
     vatCategory: 'G', // G = Exportation hors UE
-    vatRate: 0.0
+    vatRate: 0.0,
+    vatExemptionReason: 'VATEX-EU-G'
 );
 
-// Raison d'exonération obligatoire
-$invoice3->setVatExemptionReason('VATEX-EU-G');
+// Le motif d'exonération est défini directement sur la ligne.
 
 $invoice3->attachDocument(
     new AttachedDocument('customs_doc.pdf', 'Contenu', 'application/pdf', 'Document douanier')

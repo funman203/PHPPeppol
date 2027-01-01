@@ -336,15 +336,15 @@ $invoice->addLine(
     unitCode: 'C62',
     unitPrice: 50.00,
     vatCategory: 'K', // Intra-communautaire
-    vatRate: 0.0
+    vatRate: 0.0,
+    vatExemptionReason: 'VATEX-EU-IC'
 );
-
-// Raison d'exonération obligatoire
-$invoice->setVatExemptionReason('VATEX-EU-IC');
 
 $invoice->calculateTotals();
 $invoice->saveXml('facture_intracommunautaire.xml');
 ```
+
+Le motif est conservé sur chaque ligne dans le modèle PHP, puis exporté dans la ventilation TVA correspondante (`cac:TaxSubtotal`). En UBL Peppol, le motif n'est pas porté par la ligne : à l'import, une raison ne peut donc être réaffectée aux lignes que si elle est unique pour le couple catégorie/taux. Si plusieurs motifs existent pour ce même couple, l'import strict signale l'ambiguïté.
 
 ### Documents joints
 
