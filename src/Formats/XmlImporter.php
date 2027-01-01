@@ -540,8 +540,19 @@ class XmlImporter
                 $docNode
             )->item(0);
 
+            $description = self::getXPathValue($xpath, 'cbc:DocumentDescription', null, $docNode);
+            $documentType = self::getXPathValue($xpath, 'cbc:DocumentTypeCode', null, $docNode);
+
             if (!$embeddedDocNode) {
-                continue; // Pas de contenu binaire — on ignore
+                // Une référence externe est conservée telle quelle, sans téléchargement.
+                $uri = self::getXPathValue($xpath, 'cac:Attachment/cac:ExternalReference/cbc:URI', null, $docNode);
+                if ($uri !== null && trim($uri) !== '') {
+                    $identifier = self::getXPathValue($xpath, 'cbc:ID', 'Attachment', $docNode);
+                    $invoice->attachExternalDocumentReference(
+                        new ExternalDocumentReference($identifier ?? 'Attachment', $uri, $description, $documentType)
+                    );
+                }
+                continue;
             }
 
             $base64Content = $embeddedDocNode->nodeValue;
@@ -556,9 +567,6 @@ class XmlImporter
             }
 
             $fileContent = base64_decode($base64Content);
-            $description = self::getXPathValue($xpath, 'cbc:DocumentDescription', null, $docNode);
-            $documentType = self::getXPathValue($xpath, 'cbc:DocumentTypeCode', null, $docNode);
-
             try {
                 $document = new AttachedDocument($filename, $fileContent, $mimeType, $description, $documentType);
                 $invoice->attachDocument($document);
