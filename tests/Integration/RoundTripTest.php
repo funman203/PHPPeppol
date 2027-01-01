@@ -442,6 +442,15 @@ class RoundTripTest extends TestCase
 
             $breakdown = array_values($imported->getVatBreakdown());
             $this->assertCount(2, $breakdown);
+            $breakdownByCategory = [];
+            foreach ($breakdown as $vat) {
+                $breakdownByCategory[$vat->getCategory()] = $vat;
+            }
+            $this->assertEqualsWithDelta(100.00, $breakdownByCategory['S']->getTaxableAmount(), 0.001);
+            $this->assertEqualsWithDelta(21.00, $breakdownByCategory['S']->getTaxAmount(), 0.001);
+            $this->assertEqualsWithDelta(10.00, $breakdownByCategory['E']->getTaxableAmount(), 0.001);
+            $this->assertEqualsWithDelta(0.00, $breakdownByCategory['E']->getTaxAmount(), 0.001);
+            $this->assertSame('VATEX-EU-132-1Q', $breakdownByCategory['E']->getExemptionReason());
             $this->assertEqualsWithDelta(21.00, $imported->getTotalVatAmount(), 0.001);
         }
     }
