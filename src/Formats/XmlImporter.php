@@ -1178,7 +1178,7 @@ class XmlImporter
      */
     private static function applyImportedExemptionReasonTexts(
         InvoiceBase $invoice,
-        \\DOMXPath $xpath
+        \DOMXPath $xpath
     ): void {
         $breakdowns = $invoice->getVatBreakdown();
         $taxSubtotals = $xpath->query('/ubl:Invoice/cac:TaxTotal/cac:TaxSubtotal');
