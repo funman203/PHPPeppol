@@ -1815,3 +1815,36 @@ Les deux groupes méritent une évolution du modèle si des factures entrantes r
 4. Avant de modifier l'API, rechercher des exemples réels de factures entrantes comportant plusieurs références ou plusieurs moyens de paiement. La prise en charge des cartes et mandats peut rester hors périmètre si aucun besoin métier ne la justifie.
 
 Aucun changement fonctionnel n'est introduit par cette analyse.
+
+### 14.6 Analyse détaillée de PartyIdentification, PartyTaxScheme et PartyLegalEntity
+
+#### Modèle PHP
+
+- `Party` expose un seul `vatId` et un seul `companyId` ; il n'existe ni collection d'identifiants de partie ni collection de régimes fiscaux.
+- `companyId` sert de substitut partiel à BT-29/BT-46 et représente également BT-30/BT-47. Ces notions UBL sont distinctes et peuvent porter des identifiants différents.
+- Le modèle ne conserve pas les attributs `schemeID` de `PartyIdentification/ID` et `PartyLegalEntity/CompanyID`, ni l'identifiant du `TaxScheme` associé à `PartyTaxScheme`.
+- Le nom commercial (`PartyName`) n'est pas distinct du nom légal (`PartyLegalEntity/RegistrationName`) ; ce point est déjà signalé dans la matrice.
+
+#### Import
+
+- Pour le vendeur, `loadSeller()` lit le premier `PartyLegalEntity/RegistrationName` et le premier `PartyTaxScheme/CompanyID`. Si l'un des deux est absent, la méthode quitte immédiatement et ne construit pas le vendeur. Cela peut faire perdre toute la partie alors que le XML contient une adresse, un EndpointID ou d'autres identifiants. Le départ anticipé ne produit pas d'anomalie spécifique en mode lenient.
+- Pour l'acheteur, le nom est nécessaire ; la méthode quitte également si l'adresse ne fournit pas simultanément rue, ville, code postal et pays. Les données restantes de l'acheteur ne sont alors pas conservées, sans anomalie dédiée.
+- Le numéro légal est lu exclusivement depuis le premier `PartyLegalEntity/CompanyID`. Les occurrences `PartyIdentification/ID` ne sont pas lues. Il n'existe pas de fusion explicite entre ces deux groupes.
+- Le premier `PartyTaxScheme/CompanyID` est lu par XPath, sans parcourir chaque groupe ni vérifier le `cac:TaxScheme/cbc:ID` associé. En présence de plusieurs régimes fiscaux, les autres valeurs sont perdues.
+- Pour `EndpointID`, le `schemeID` est conservé dans `ElectronicAddress`, avec le défaut historique `9925` si l'attribut est absent. Cette exception ne s'étend pas aux autres identifiants de partie.
+- Les comportements d'omission et de cardinalité décrits ci-dessus sont identiques en strict et en lenient ; aucune anomalie n'est ajoutée pour les occurrences non représentées ou les retours anticipés liés aux données manquantes.
+
+#### Export
+
+- Le vendeur produit un `PartyIdentification` depuis `companyId`, puis produit également un `PartyLegalEntity/CompanyID` depuis cette même propriété. Aucun `schemeID` n'est écrit sur ces identifiants.
+- L'acheteur écrit `companyId` dans `PartyLegalEntity/CompanyID`, mais n'écrit pas de `PartyIdentification` correspondant.
+- Le vendeur écrit toujours un `PartyTaxScheme`, avec `CompanyID` vide si `vatId` est nul ; l'acheteur n'écrit ce groupe que si `vatId` est présent. Les deux chemins fixent `TaxScheme/ID` à `VAT`.
+- L'export ne peut donc pas restituer plusieurs identifiants ou plusieurs régimes fiscaux, et peut changer la sémantique d'un identifiant en le plaçant dans un groupe différent.
+
+#### Tests repérés et conséquences
+
+Les tests de round-trip existants couvrent les valeurs usuelles (TVA, companyId, EndpointID) mais aucun test ciblé n'a été repéré pour : plusieurs PartyIdentification, des schemes non standards, plusieurs PartyTaxScheme, un TaxScheme différent de VAT, un vendeur sans VAT, ou un acheteur avec adresse incomplète.
+
+Les écarts ne se limitent pas à la cardinalité : l'usage de `companyId` comme identifiant générique peut confondre des données qui ont des fonctions distinctes. Une évolution de modèle éventuelle devrait séparer au minimum les identifiants de partie, l'identifiant d'enregistrement légal et les identifiants fiscaux, chacun avec son scheme/code et sa cardinalité. Il n'est toutefois pas nécessaire d'introduire immédiatement toutes les collections UBL facultatives : il faut d'abord examiner des factures entrantes réelles, notamment françaises et luxembourgeoises, et décider quels identifiants sont utiles à conserver.
+
+Aucune modification fonctionnelle n'est proposée ici. Les comportements de retour anticipé et les pertes silencieuses doivent être considérés comme des candidats à des tests dédiés, particulièrement en mode lenient.
