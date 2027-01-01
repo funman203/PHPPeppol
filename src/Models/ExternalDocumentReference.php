@@ -12,16 +12,16 @@ namespace Peppol\Models;
 class ExternalDocumentReference
 {
     public function __construct(
-        private string $uri,
         private string $id,
+        private string $uri,
         private ?string $description = null,
         private ?string $documentType = null
     ) {
-        if (trim($this->uri) === '') {
-            throw new \InvalidArgumentException("L'URI du document externe ne peut pas être vide.");
-        }
         if (trim($this->id) === '') {
             throw new \InvalidArgumentException("L'identifiant du document externe ne peut pas être vide.");
+        }
+        if (trim($this->uri) === '') {
+            throw new \InvalidArgumentException("L'URI du document externe ne peut pas être vide.");
         }
     }
 
