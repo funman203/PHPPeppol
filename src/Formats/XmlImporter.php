@@ -809,7 +809,7 @@ class XmlImporter
             $vatRate = (float) self::getXPathValue($xpath, 'cac:Item/cac:ClassifiedTaxCategory/cbc:Percent', '0', $lineNode);
             $description = self::getXPathValue($xpath, 'cac:Item/cbc:Description', null, $lineNode);
             $vatExemptionReason = null;
-            $taxKey = $vatCategory . '_' . $vatRate;
+            $taxKey = ($vatCategory ?? 'S') . '_' . $vatRate;
             $matchingReasons = array_values(array_unique($exemptionReasonsByTax[$taxKey] ?? []));
             if (count($matchingReasons) === 1) {
                 $vatExemptionReason = $matchingReasons[0];
@@ -1263,16 +1263,7 @@ class XmlImporter
     // =========================================================================
 
     /**
-     * Extrait la valeur textuelle du premier nœud correspondant à une requête XPath
-     *
-     * Retourne la valeur après trim, ou $default si le nœud n'existe pas
-     * ou si la valeur est vide après trim.
-     *
-     * @param \DOMXPath       $xpath       Contexte XPath
-     * @param string          $query       Expression XPath
-     * @param string|null     $default     Valeur par défaut (null si non spécifié)
-     * @param \DOMNode|null   $contextNode Nœud de contexte pour les requêtes relatives
-     * @return string|null
+     * Exécute une requête XPath et transforme une expression invalide en exception.
      */
     private static function queryNodes(\DOMXPath $xpath, string $query, ?\DOMNode $contextNode = null): \DOMNodeList
     {
@@ -1283,6 +1274,18 @@ class XmlImporter
         return $nodes;
     }
 
+    /**
+     * Extrait la valeur textuelle du premier nœud correspondant à une requête XPath.
+     *
+     * Retourne la valeur après trim, ou $default si le nœud n'existe pas
+     * ou si la valeur est vide après trim.
+     *
+     * @param \DOMXPath $xpath Contexte XPath
+     * @param string $query Expression XPath
+     * @param string|null $default Valeur par défaut
+     * @param \DOMNode|null $contextNode Nœud de contexte pour les requêtes relatives
+     * @return string|null
+     */
     private static function getXPathValue(
         \DOMXPath $xpath,
         string $query,
