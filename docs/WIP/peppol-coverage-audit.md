@@ -599,6 +599,16 @@ La liste de modèles est une liste de départ, à compléter avec les classes ef
 ---
 
 ## 9. Références
+- Détails du groupe Seller Party : https://docs.peppol.eu/poacc/billing/3.0/2026-Q4/syntax/ubl-invoice/cac-AccountingSupplierParty/cac-Party/
+- Détails du groupe Buyer Party : https://docs.peppol.eu/poacc/billing/3.0/2026-Q4/syntax/ubl-invoice/cac-AccountingCustomerParty/cac-Party/
+- Adresse postale Seller : https://docs.peppol.eu/poacc/billing/3.0/2026-Q4/syntax/ubl-invoice/cac-AccountingSupplierParty/cac-Party/cac-PostalAddress/
+- Ligne de facture : https://docs.peppol.eu/poacc/billing/3.0/syntax/ubl-invoice/cac-InvoiceLine/
+- Article : https://docs.peppol.eu/poacc/billing/3.0/syntax/ubl-invoice/cac-InvoiceLine/cac-Item/
+- Prix : https://docs.peppol.eu/poacc/billing/3.0/syntax/ubl-invoice/cac-InvoiceLine/cac-Price/
+- Remise / majoration de ligne (BG-27 / BG-28) : https://docs.peppol.eu/poacc/billing/3.0/syntax/ubl-invoice/cac-InvoiceLine/cac-AllowanceCharge/
+- Adresse électronique au niveau ligne (BT-133) : https://docs.peppol.eu/poacc/billing/3.0/syntax/ubl-invoice/cac-InvoiceLine/cbc-AccountingCost/
+- Moyens de paiement : https://docs.peppol.eu/poacc/billing/3.0/syntax/ubl-invoice/cac-PaymentMeans/
+- Règles des remises / majorations de ligne BR-CO-23 / BR-CO-24 : https://docs.peppol.eu/poacc/billing/3.0/rules/ubl-tc434/
 
 - Peppol BIS Billing 3.0.22-hotfix — release notes : https://docs.peppol.eu/poacc/billing/3.0/release-notes/
 - Tree UBL Invoice (page publiée sous « May 2026 Release ») : https://docs.peppol.eu/poacc/billing/3.0/syntax/ubl-invoice/tree/
@@ -894,12 +904,12 @@ Cette section est une première passe issue de la lecture du code. Elle ne rempl
 ### 11.5 Lignes, Article et Prix
 
 - InvoiceLine comporte déjà une collection de remises/majorations de ligne et des champs pour note, période, référence de ligne de commande, identifiants seller/buyer, identifiant standard, classification, pays d'origine et identifiant d'objet.
-- InvoiceLine ne contient pas de Buyer accounting reference (cbc:AccountingCost) au niveau ligne.
+- InvoiceLine ne contient pas de Buyer accounting reference BT-133 (cbc:AccountingCost) au niveau ligne.
 - La classification article est stockée dans une seule propriété, alors que CommodityClassification est 0..n ; l'importeur lit la première occurrence uniquement.
 - AdditionalItemProperty (nom / valeur, 0..n) n'a pas de représentation dans le modèle, l'import ou l'export.
 - listVersionID sur ItemClassificationCode n'est pas stocké ; le listID l'est.
 - L'importeur lit Price/BaseQuantity mais divise le prix unitaire par cette quantité de base ; la valeur initiale de BaseQuantity n'est pas stockée. L'exporteur réémet PriceAmount sans BaseQuantity. Le montant économique peut être équivalent dans des cas simples, mais la structure et les valeurs XML ne sont pas conservées.
-- La remise de prix dans cac:Price/cac:AllowanceCharge n'est pas importée ; l'exporteur n'émet pas ce groupe. Le modèle permet des remises de ligne (BG-28), qui sont un groupe différent.
+- La remise de prix dans cac:Price/cac:AllowanceCharge n'est pas importée ; l'exporteur n'émet pas ce groupe. Le modèle permet les AllowanceCharge de ligne (BG-27 pour une remise, BG-28 pour une majoration), mais ce groupe est distinct de la remise de prix de BG-29. Le commentaire de XmlExporter qui ne cite que BG-28 pour toutes les remises/majorations de ligne est donc incomplet.
 
 ---
 
@@ -964,6 +974,89 @@ Créer ultérieurement des tests ciblés pour au minimum :
 - Price/BaseQuantity différent de 1 et Price/AllowanceCharge discount ;
 - conservation du texte d'exonération BT-121 importé ;
 - import strict et lenient de champs optionnels non reconnus, en particulier la différence de comportement et la remontée des anomalies.
+
+
+
+### 11.8 Détail des parties et des adresses
+
+Les deux groupes de parties partagent une partie de la structure, mais le profil n'a pas exactement les mêmes cardinalités côté vendeur et côté acheteur.
+
+| Élément / BT | Cardinalité tree Seller / Buyer | Modèle PHP | Import XML | Export XML | État / point à vérifier |
+|---|---|---|---|---|---|
+| EndpointID — BT-34 / BT-49 | 1..1 dans les deux Party ; @schemeID requis | Party.electronicAddress / ElectronicAddress(schemeId, identifier) | loadSeller()/loadBuyer() lisent le premier EndpointID ; schemeID absent est remplacé par 9925 au lieu d'être signalé | addSellerParty()/addBuyerParty() émettent EndpointID et schemeID si l'objet est présent | Présent, mais le défaut 9925 masque un attribut obligatoire manquant ; contrôler la liste EAS/version et l'absence d'EndpointID |
+| PartyIdentification — BT-29 / BT-46 | Seller 0..n ; Buyer 0..1 | Pas de collection d'identifiants ; Party.companyId est un scalaire | Non lu par loadSeller()/loadBuyer() | Seller : au plus un PartyIdentification, construit à partir de companyId sans schemeID ; Buyer : non exporté | Partiel ; plusieurs identifiants et leurs schemes sont perdus |
+| PartyName — BT-28 / BT-45 | 0..1 dans les deux Party ; Name 1..1 | Pas de propriété de trading name distincte | L'importeur lit PartyLegalEntity/RegistrationName et ignore PartyName/Name | L'exporteur écrit Party.getName() dans PartyName/Name et RegistrationName | Partiel ; trading name et legal registration name sont confondus |
+| PostalAddress — BG-5 / BG-8 | 1..1 dans les deux Party | Party.address: Address | loadSeller()/loadBuyer() exigent StreetName, CityName, PostalZone et Country/IdentificationCode ; sinon la partie entière est ignorée | addPostalAddress() émet StreetName, AdditionalStreetName éventuel, CityName, PostalZone et Country | Partiel ; composants supplémentaires absents et constructeur plus strict que le tree |
+| PartyTaxScheme — BT-31 / BT-32 / BT-48 | Seller 0..2 ; Buyer 0..1 | Party.vatId, un seul identifiant fiscal | Un seul CompanyID lu dans le premier PartyTaxScheme | Seller : un seul PartyTaxScheme émis même si vatId est null ; Buyer : émis si vatId présent | Partiel ; second identifiant fiscal Seller et distinction VAT / tax registration non représentés |
+| PartyLegalEntity — BT-27 / BT-30 / BT-33 ; BT-44 / BT-47 | 1..1 dans les deux Party | Party.name, companyId, companyLegalForm | RegistrationName lu ; CompanyID lu ; CompanyLegalForm seulement côté Seller | RegistrationName émis depuis Party.name ; CompanyID si présent ; CompanyLegalForm côté Seller | Partiel ; RegistrationName est confondu avec le trading name et les schemes de CompanyID ne sont pas conservés |
+| Contact — BG-6 / BG-9 ; BT-41 à BT-43 / BT-56 à BT-58 | 0..1 dans les deux Party ; Name, Telephone et ElectronicMail 0..1 | Party.email et Party.telephone ; aucun contactName | loadSeller()/loadBuyer() ne lisent que ElectronicMail | addSellerParty()/addBuyerParty() ne produisent que ElectronicMail | Partiel ; nom du contact et téléphone perdus ; propriété telephone inutilisée dans l'export |
+
+#### Adresse postale : validation réellement appliquée
+
+- Address::__construct() exige StreetName, CityName, PostalZone et CountryCode non vides.
+- Address::validate() exige également ces quatre valeurs et valide CountryCode par une expression régulière à deux lettres.
+- Le tree présente StreetName, AdditionalStreetName, CityName, PostalZone et CountrySubentity comme des enfants individuellement optionnels, mais exige Country dans le groupe PostalAddress. Les règles Peppol imposent la présence du groupe postal address et d'un Country ; les composants exacts qui suffisent à identifier l'adresse peuvent dépendre des règles légales applicables.
+- Le modèle n'a ni CountrySubentity ni cac:AddressLine/cbc:Line. L'importeur ne les lit pas et l'exporteur ne les émet pas.
+- La règle de format « deux lettres » ne prouve pas l'appartenance à la liste ISO 3166-1 alpha-2 ni les éventuelles restrictions du profil.
+- La validation InvoiceBase appelle Party::validate() sans activer requireVat ni requireElectronicAddress. Ces arguments optionnels existent, mais le chemin de validation de base ne rend donc pas ces deux contrôles obligatoires à lui seul.
+
+#### Parties : tests et règles à ajouter
+
+Les tests présents contrôlent notamment l'existence du nom légal Seller, la présence du EndpointID et de son schemeID à l'export, et l'export de CompanyLegalForm. Ils ne démontrent pas le round-trip des trading names, PartyIdentification, schemes d'identification, contacts complets, deuxième PartyTaxScheme ou des adresses avec CountrySubentity / AddressLine.
+
+Règles officielles à relier dans l'étape 6 :
+- BR-08 / BR-09 pour l'adresse Seller et son pays ;
+- BR-10 / BR-11 pour l'adresse Buyer et son pays ;
+- BR-CO-26 pour la présence d'au moins un identifiant approprié du Seller parmi BT-29, BT-30 et BT-31 ;
+- PEPPOL-EN16931-R220 / R225 pour AccountingSupplierParty et son PostalAddress ;
+- PEPPOL-EN16931-R210 / R215 pour AccountingCustomerParty et son PostalAddress.
+
+Ces règles ne doivent pas être considérées comme couvertes au seul motif qu'un objet Party est présent ou que son champ name n'est pas vide.
+
+### 11.9 Paiements : structure normative et couverture actuelle
+
+| Élément | Cardinalité et BT/BG | Représentation actuelle | Conclusion |
+|---|---|---|---|
+| PaymentMeans — BG-16 | 0..n ; PaymentMeansCode BT-81 1..1 ; PaymentID BT-83 0..1 | Un seul PaymentInfo ; paymentMeansCode, paymentReference | Cardinalité non couverte |
+| CardAccount — BG-18 | 0..1 ; PrimaryAccountNumberID BT-87, NetworkID syntaxique obligatoire, HolderName BT-88 optionnel | Absent | Paiement par carte non représentable |
+| PayeeFinancialAccount — BG-17 | 0..1 ; ID BT-84 1..1, Name BT-85 0..1, FinancialInstitutionBranch/BIC BT-86 optionnel | PaymentInfo.iban et bic | Partiel : Name / attributs de compte et schemes absents |
+| PaymentMandate — BG-19 | 0..1 ; ID BT-89 et PayerFinancialAccount | Absent | Prélèvement direct non représentable |
+| PaymentTerms — BT-20 | PaymentTerms 0..1 ; Note 1..1 si le groupe est présent | InvoiceBase.paymentTerms | Champ modélisé, mais import conditionné à la présence d'un IBAN dans PaymentMeans |
+
+Le validateur PaymentInfo :
+- vérifie que paymentMeansCode appartient à InvoiceConstants::PAYMENT_MEANS_CODES ;
+- vérifie le format général IBAN et BIC ;
+- signale IBAN manquant pour certains codes de virement, mais son commentaire qualifie le contrôle de « recommandé » ;
+- ne valide pas le checksum IBAN, l'existence BIC ou les contraintes contextuelles complètes des groupes BG-17 / BG-18 / BG-19.
+
+La prise en charge actuelle correspond essentiellement à un virement bancaire avec IBAN et éventuellement BIC. Le fait que le code de moyen de paiement soit dans une liste ne suffit pas à valider que la structure de paiement correspondante est présente ni correcte.
+
+### 11.10 Lignes, article, classification et prix : détail des écarts
+
+| Élément / BT-BG | Cardinalité du tree | Modèle PHP | Import / Export | Écart principal |
+|---|---:|---|---|---|
+| InvoiceLine ID, Note, Quantity, LineExtensionAmount | ID 1..1 ; Note 0..1 ; Quantity 1..1 + @unitCode ; LineExtensionAmount 1..1 + @currencyID | id, lineNote, quantity, unitCode, lineAmount | Import / export principaux présents | Attributs obligatoires à vérifier ; montants et unités ne sont pas validés par XSD dans la CI |
+| BT-133 — cbc:AccountingCost | 0..1 | Absent | Non importé ; non exporté | Absent |
+| BG-26 — InvoicePeriod | 0..1 ; StartDate et EndDate 0..1 | linePeriodStartDate / linePeriodEndDate | Import / export des deux dates | DescriptionCode non applicable au niveau ligne ; les règles UBL interdisent l'élément à cet endroit |
+| BT-132 — OrderLineReference | 0..1 ; LineID 1..1 si présent | orderLineReference | Import / export présents | Présent, testRoundTripLigneNoteEtReference |
+| BT-128 — DocumentReference | 0..1 ; ID et DocumentTypeCode requis pour l'invoiced object identifier | invoicedObjectIdentifier | Import du premier ID seulement ; accepte le type 130 ; export avec type 130 fixé | Partiel ; scheme / autres métadonnées et cardinalité non conservés |
+| BG-27 / BG-28 — Line Allowance / Charge | 0..n ; ChargeIndicator 1..1 ; Amount 1..1 ; Reason / ReasonCode optionnels individuellement, mais raison ou code exigé par règles | lineAllowanceCharges[] de type AllowanceCharge | Boucle import/export présente | Modèle de valeur présent ; la validation de InvoiceLine ne valide pas récursivement la collection ; les raisons requises selon ChargeIndicator ne sont pas vérifiées |
+| BG-31 — Item | 1..1 ; Name 1..1 ; Description 0..1 | name, description | Import / export présents | Trading / legal item name sont corrects ; plusieurs groupes enfants non pris en charge |
+| BT-155 / BT-156 — Sellers / Buyers Item ID | chacun 0..1 | sellerItemId / buyerItemId | Import / export présents | Présent |
+| BT-157 — Standard item ID | 0..1 ; cbc:ID 1..1 + @schemeID obligatoire | standardItemId / standardItemSchemeId | Premier ID importé ; un ID exporté | Partiel ; répétitions / scheme à vérifier |
+| BT-158 — CommodityClassification | 0..n ; ItemClassificationCode 1..1 + @listID obligatoire ; @listVersionID optionnel | Un seul itemClassificationCode / itemClassificationListId | Première occurrence seulement à l'import ; une seule exportée ; listVersionID ignoré | Cardinalité et listVersionID non couverts |
+| BT-159 — OriginCountry | 0..1 ; IdentificationCode 1..1 | originCountryCode | Import / export présents | Validation pays à vérifier |
+| AdditionalItemProperty | 0..n ; Name 1..1, Value 1..1 | Absent | Non importé ; non exporté | Absent |
+| BT-146 — PriceAmount | 1..1 ; @currencyID obligatoire | unitPrice | PriceAmount lu et émis | Présent pour prix simple |
+| BaseQuantity | 0..1 ; @unitCode optionnel | Non conservée | Import lu, puis divisé dans unitPrice ; non exporté | Valeur source et round-trip structurel perdus |
+| Price/AllowanceCharge — price discount | 0..1 ; ChargeIndicator 1..1 = false | Absent du modèle ; distinct des remises BG-27 | Non importé ; non exporté | Absent |
+
+Note sur la validation : InvoiceLine::validate() vérifie ID, nom, quantité positive, appartenance de unitCode à une liste locale, prix non négatif, catégorie TVA et éventuellement un taux standard dans une liste fournie. Il ne valide pas les attributs XML (currencyID / unitCode), ne vérifie pas toutes les règles de détail de l'Item et n'appelle pas la validation des AllowanceCharge de ligne.
+
+Règles officielles importantes pour les BG-27 / BG-28 :
+- BR-CO-23 : une remise de ligne doit avoir une raison ou un code raison ;
+- BR-CO-24 : une majoration de ligne doit avoir une raison ou un code raison ;
+- la même structure UBL cac:AllowanceCharge représente BG-27 lorsque ChargeIndicator=false et BG-28 lorsque ChargeIndicator=true.
 
 
 ## 12. Observations précises sur l'importateur / exportateur
