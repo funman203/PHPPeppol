@@ -134,6 +134,7 @@ class XmlImporter
             if (!empty($invoice->getInvoiceLines())) {
                 $invoice->calculateTotals();
             }
+            self::applyImportedExemptionReasonTexts($invoice, $xpath);
         } else {
             // Mode lenient : charge les totaux déclarés pour comparaison
             self::loadDeclaredTotals($invoice, $xpath);
@@ -150,6 +151,10 @@ class XmlImporter
                     $anomalies[] = 'Calcul des totaux impossible : ' . $e->getMessage();
                 }
             }
+
+            // Le texte BT-120 est indépendant du code BT-121 et doit être
+            // réappliqué après le recalcul qui reconstruit les ventilations.
+            self::applyImportedExemptionReasonTexts($invoice, $xpath);
 
             // Les totaux globaux restent vérifiables même si le calcul des
             // ventilations par motif d'exonération a échoué. En revanche, ne
@@ -1134,13 +1139,20 @@ class XmlImporter
                 null,
                 $taxSubtotal
             );
+            $exemptionReasonText = self::getXPathValue(
+                $xpath,
+                'cac:TaxCategory/cbc:TaxExemptionReason',
+                null,
+                $taxSubtotal
+            );
 
             $vat = new VatBreakdown(
                 $category,
                 $rate,
                 $taxableAmount,
                 $taxAmount,
-                $exemptionReason
+                $exemptionReason,
+                $exemptionReasonText
             );
             if (isset($seenKeys[$vat->getKey()])) {
                 $anomalies[] = sprintf(
@@ -1155,6 +1167,53 @@ class XmlImporter
         }
 
         $invoice->setImportedVatBreakdown($breakdown);
+    }
+
+    /**
+     * Réapplique le texte BT-120 aux ventilations recalculées depuis les lignes.
+     *
+     * BT-120 et BT-121 sont deux données distinctes. Le recalcul reconstruit
+     * les VatBreakdown à partir des lignes (qui ne portent que le code BT-121) ;
+     * le texte libre doit donc être repris depuis le TaxSubtotal correspondant.
+     */
+    private static function applyImportedExemptionReasonTexts(
+        InvoiceBase $invoice,
+        \\DOMXPath $xpath
+    ): void {
+        $breakdowns = $invoice->getVatBreakdown();
+        $taxSubtotals = $xpath->query('/ubl:Invoice/cac:TaxTotal/cac:TaxSubtotal');
+
+        foreach ($taxSubtotals as $taxSubtotal) {
+            $category = self::getXPathValue($xpath, 'cac:TaxCategory/cbc:ID', null, $taxSubtotal);
+            $text = self::getXPathValue(
+                $xpath,
+                'cac:TaxCategory/cbc:TaxExemptionReason',
+                null,
+                $taxSubtotal
+            );
+
+            if ($category === null || $text === null) {
+                continue;
+            }
+
+            $rate = (float) self::getXPathValue(
+                $xpath,
+                'cac:TaxCategory/cbc:Percent',
+                '0',
+                $taxSubtotal
+            );
+            $code = self::getXPathValue(
+                $xpath,
+                'cac:TaxCategory/cbc:TaxExemptionReasonCode',
+                null,
+                $taxSubtotal
+            );
+            $key = $category . '_' . $rate . '_' . ($code ?? '');
+
+            if (isset($breakdowns[$key])) {
+                $breakdowns[$key]->setExemptionReasonText($text);
+            }
+        }
     }
 
     // =========================================================================
