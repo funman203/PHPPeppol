@@ -117,7 +117,7 @@ class ApplicationResponse
     /** Backward-compatible name for the previous generic invoice-response check. */
     public function isImr(): bool
     {
-        return $this->customizationId === self::CUSTOMIZATION_IMR || $this->isInvoiceResponse();
+        return $this->customizationId === self::CUSTOMIZATION_IMR;
     }
 
     public function isAccepted(): bool { return $this->getFirstDocumentResponse()?->isAccepted() ?? false; }
