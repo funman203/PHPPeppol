@@ -61,6 +61,57 @@ class RoundTripTest extends TestCase
         $this->assertSame('2024-11-15', $imported->getPrecedingInvoiceDate(), 'BT-26');
     }
 
+    public function testImportBillingReferenceKeepsNumberAndDateInSameGroup(): void
+    {
+        $invoice = $this->buildInvoiceBase();
+        $xml = (new XmlExporter($invoice))->toUbl21();
+
+        $dom = new \DOMDocument();
+        $this->assertTrue($dom->loadXML($xml));
+        $xpath = new \DOMXPath($dom);
+        $xpath->registerNamespace('ubl', 'urn:oasis:names:specification:ubl:schema:xsd:Invoice-2');
+        $xpath->registerNamespace('cac', 'urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2');
+        $xpath->registerNamespace('cbc', 'urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2');
+
+        $supplierParty = $xpath->query('/ubl:Invoice/cac:AccountingSupplierParty')->item(0);
+        $this->assertNotNull($supplierParty);
+
+        // Le premier groupe ne contient volontairement pas de date.
+        // La date du second groupe ne doit pas lui être attribuée.
+        foreach ([
+            ['FIRST-REFERENCE', null],
+            ['SECOND-REFERENCE', '2024-12-01'],
+        ] as [$number, $date]) {
+            $billingReference = $dom->createElementNS(
+                'urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2',
+                'cac:BillingReference'
+            );
+            $documentReference = $dom->createElementNS(
+                'urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2',
+                'cac:InvoiceDocumentReference'
+            );
+            $documentReference->appendChild($dom->createElementNS(
+                'urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2',
+                'cbc:ID',
+                $number
+            ));
+            if ($date !== null) {
+                $documentReference->appendChild($dom->createElementNS(
+                    'urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2',
+                    'cbc:IssueDate',
+                    $date
+                ));
+            }
+            $billingReference->appendChild($documentReference);
+            $supplierParty->parentNode?->insertBefore($billingReference, $supplierParty);
+        }
+
+        $imported = \PeppolInvoice::fromXml($dom->saveXML(), strict: true);
+
+        $this->assertSame('FIRST-REFERENCE', $imported->getPrecedingInvoiceNumber());
+        $this->assertNull($imported->getPrecedingInvoiceDate());
+    }
+
     // =========================================================================
     // BG-14 — Période de facturation header
     // =========================================================================
