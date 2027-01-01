@@ -8,9 +8,9 @@ use Peppol\Core\InvoiceBase;
 
 /**
  * Levée en mode lenient (strict=false) quand l'import réussit mais présente
- * des anomalies : champs invalides chargés tels quels, et/ou écart entre les
- * totaux déclarés dans LegalMonetaryTotal et les totaux recalculés depuis les
- * lignes.
+ * des anomalies : champs invalides chargés tels quels, et/ou écarts entre les
+ * totaux et ventilations TVA déclarés dans le XML et les valeurs recalculées
+ * depuis les lignes.
  *
  * La facture est toujours récupérable via getInvoice().
  *
@@ -54,7 +54,11 @@ class ImportWarningException extends \RuntimeException
         return $this->invoice;
     }
 
-    /** Écarts entre totaux déclarés (LegalMonetaryTotal) et totaux recalculés. */
+    /**
+     * Écarts entre les montants déclarés dans le XML et les montants recalculés.
+     * Les clés vatBreakdown.* identifient les écarts de bases ou montants TVA
+     * dans les TaxSubtotal.
+     */
     public function getWarnings(): array
    {
         return $this->warnings;
