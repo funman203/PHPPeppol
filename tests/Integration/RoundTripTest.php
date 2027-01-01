@@ -305,17 +305,17 @@ class RoundTripTest extends TestCase
 
     public function testImportLenientPreserveDeclaredVatBreakdownWhenInconsistent(): void
     {
-        $original = new \\PeppolInvoice('INV-VAT-IMPORT-001', '2025-03-15');
+        $original = new \PeppolInvoice('INV-VAT-IMPORT-001', '2025-03-15');
         $original->setSeller($this->makeParty('Vendeur SA', 'BE0123456789'));
         $original->setBuyer($this->makeParty('Acheteur SPRL', 'BE0987654321'));
         $original->addInvoiceLine(new InvoiceLine('1', 'Prestation', 1.0, 'C62', 100.00, 'S', 21.0));
         $original->calculateTotals();
 
         $xml = (new XmlExporter($original))->toUbl21();
-        $dom = new \\DOMDocument();
+        $dom = new \DOMDocument();
         $this->assertTrue($dom->loadXML($xml));
 
-        $xpath = new \\DOMXPath($dom);
+        $xpath = new \DOMXPath($dom);
         $xpath->registerNamespace('ubl', 'urn:oasis:names:specification:ubl:schema:xsd:Invoice-2');
         $xpath->registerNamespace('cac', 'urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2');
         $xpath->registerNamespace('cbc', 'urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2');
@@ -329,9 +329,9 @@ class RoundTripTest extends TestCase
         $taxAmount->nodeValue = '18.90';
 
         try {
-            \\PeppolInvoice::fromXml($dom->saveXML(), strict: false);
+            \PeppolInvoice::fromXml($dom->saveXML(), strict: false);
             $this->fail('Une incohérence de ventilation TVA doit déclencher ImportWarningException.');
-        } catch (\\Peppol\\Exceptions\\ImportWarningException $e) {
+        } catch (\Peppol\\Exceptions\\ImportWarningException $e) {
             $imported = $e->getInvoice();
 
             $this->assertArrayHasKey('vatBreakdown.S_21_.taxableAmount', $e->getWarnings());
