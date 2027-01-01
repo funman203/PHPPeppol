@@ -115,10 +115,10 @@ class RoundTripTest extends TestCase
         $line->setInvoicedObjectIdentifier('OBJ-2025-001');
 
         $xml = (new XmlExporter($original))->toUbl21();
-        $dom = new \\DOMDocument();
+        $dom = new \DOMDocument();
         $this->assertTrue($dom->loadXML($xml));
 
-        $xpath = new \\DOMXPath($dom);
+        $xpath = new \DOMXPath($dom);
         $xpath->registerNamespace('ubl', 'urn:oasis:names:specification:ubl:schema:xsd:Invoice-2');
         $xpath->registerNamespace('cac', 'urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2');
         $xpath->registerNamespace('cbc', 'urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2');
