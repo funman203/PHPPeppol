@@ -2,12 +2,12 @@
 
 > **Document de travail prioritaire** — première cartographie pratique du modèle PHP, de l'import XML et de l'export XML.
 >
-> **Référentiel de départ :** facture UBL 2.1 / Peppol BIS Billing 3.0.22-hotfix, état du dépôt inspecté le 2027-01-01. Les PR #7 à #12 sont désormais intégrées à `main` ; cette matrice a été actualisée pour les corrections #7 à #10.  
+> **Référentiel de départ :** Invoice et CreditNote UBL 2.1 / Peppol BIS Billing 3.0.22-hotfix, état du dépôt inspecté le 2027-01-01. Les PR #7 à #15 sont intégrées à `main`. Les éléments communs sont cartographiés ensemble ; les différences et limites propres aux notes de crédit sont signalées en section 6.  
 > **Document complémentaire :** [notes approfondies, anomalies, règles BR et sujets techniques](peppol-coverage-audit.md).
 
 ## Objectif et périmètre
 
-Cette matrice sert d'abord à répondre à une question concrète : lorsqu'un champ apparaît dans une facture UBL reçue ou à émettre, peut-on le représenter dans le modèle PHPPeppol, le lire à l'import et le réémettre à l'export ?
+Cette matrice sert d'abord à répondre à une question concrète : lorsqu'un champ apparaît dans une facture ou une note de crédit UBL reçue ou à émettre, peut-on le représenter dans le modèle PHPPeppol, le lire à l'import et le réémettre à l'export ?
 
 Le périmètre est volontairement pragmatique :
 - les champs courants d'une facture et ceux susceptibles de provoquer des pertes ou des surprises lors de l'import de documents tiers ;
@@ -42,7 +42,7 @@ Les mentions « testé » ne sont indiquées que lorsqu'un test ciblé a été r
 | BT-11 | cac:ProjectReference/cbc:ID | InvoiceBase.projectReference | Lu | Émis | **Présent** |
 | BT-12 | cac:ContractDocumentReference/cbc:ID | InvoiceBase.contractReference | Lu | Émis | **Présent** |
 | BT-13 / BT-14 | cac:OrderReference | InvoiceBase.purchaseOrderReference / salesOrderReference | Lu | Émis | **Présent** — vérifier la sentinelle NA dans le cas particulier sans numéro de commande |
-| BG-3 | cac:BillingReference | precedingInvoiceNumber / precedingInvoiceDate, une seule référence | Premier ID et première IssueDate recherchés séparément dans l'ensemble des occurrences | Une occurrence émise | **Partiel** — références supplémentaires perdues ; risque d'associer au premier ID la date d'une occurrence suivante si la première n'a pas de date |
+| BG-3 | cac:BillingReference | precedingInvoiceNumber / precedingInvoiceDate, une seule référence | Premier InvoiceDocumentReference traité comme un groupe : ID et date proviennent du même nœud | Une occurrence émise | **Partiel** — association ID/date corrigée (PR #13), mais références supplémentaires non représentables |
 | BT-15 / BT-16 | ReceiptDocumentReference / DespatchDocumentReference | receivingAdviceReference / despatchAdviceReference | Lus | Émis | **Présent** pour les occurrences uniques prévues |
 | BT-17 | cac:OriginatorDocumentReference/cbc:ID | Pas de propriété dédiée | Non lu | Non émis | **Absent** |
 | BT-19 | cbc:AccountingCost | InvoiceBase.buyerAccountingReference | Lu | Émis | **Présent** |
@@ -61,10 +61,10 @@ Les mentions « testé » ne sont indiquées que lorsqu'un test ciblé a été r
 | BT-31 / BT-32 / BT-48 | PartyTaxScheme/CompanyID + TaxScheme/ID | `Party.vatId`, un seul identifiant ; pas de modèle du régime fiscal | Premier `CompanyID` lu sans vérifier/conserver `TaxScheme/ID` ; seller import exige également une TVA pour construire la partie | Seller émet un `PartyTaxScheme` même si VAT nul (CompanyID vide) ; Buyer l'émet seulement si VAT présente ; `TaxScheme/ID` fixé à `VAT` | **Partiel** — occurrences multiples, schemes et identifiants fiscaux autres que TVA perdus ; asymétrie seller/buyer |
 | BT-33 | PartyLegalEntity/CompanyLegalForm | `Party.companyLegalForm` | Lu | Émis si présent | **Présent** pour le texte de forme juridique |
 | BT-34 / BT-49 | EndpointID | Party.electronicAddress / ElectronicAddress | Lu ; schemeID absent remplacé par 9925 dans le chemin examiné | Émis avec schemeID si l'objet est présent | **Présent avec réserve** — le défaut 9925 peut masquer un attribut source manquant |
-| BT-35 / BT-50 | PostalAddress/StreetName | Address.streetName | Lu, mais la construction de l'adresse exige également ville, code postal et pays | Émis | **Présent** dans le format courant ; import plus strict que le tree sur les composants |
+| BT-35 / BT-50 | PostalAddress/StreetName | Address.streetName nullable | Lu ; composant absent conservé comme null | Émis uniquement s'il est renseigné | **Présent** — adresse partielle conservée depuis la PR #15 |
 | BT-36 / BT-51 | PostalAddress/AdditionalStreetName | Address.additionalStreetName | Non lu dans le chemin examiné | Émis si présent | **Partiel** |
-| BT-37 / BT-52 | PostalAddress/CityName | Address.cityName | Lu | Émis | **Présent** |
-| BT-38 / BT-53 | PostalAddress/PostalZone | Address.postalZone | Lu | Émis | **Présent** |
+| BT-37 / BT-52 | PostalAddress/CityName | Address.cityName nullable | Lu ; composant absent conservé comme null | Émis uniquement s'il est renseigné | **Présent** — adresse partielle conservée depuis la PR #15 |
+| BT-38 / BT-53 | PostalAddress/PostalZone | Address.postalZone nullable | Lu ; composant absent conservé comme null | Émis uniquement s'il est renseigné | **Présent** — adresse partielle conservée depuis la PR #15 |
 | BT-39 / BT-54 | PostalAddress/CountrySubentity | Pas de propriété dédiée | Non lu | Non émis | **Absent** |
 | BT-40 / BT-55 | PostalAddress/Country/IdentificationCode | Address.countryCode | Lu | Émis | **Présent** — validation actuelle limitée à deux lettres |
 | — | PostalAddress/AddressLine/Line | Pas de propriété dédiée | Non lu | Non émis | **Absent** |
@@ -77,7 +77,7 @@ Les mentions « testé » ne sont indiquées que lorsqu'un test ciblé a été r
 | BT/BG | Élément UBL | Modèle PHP | Import XML | Export XML | État / observation |
 |---|---|---|---|---|---|
 | BG-13 | cac:Delivery | InvoiceBase.deliveryDate uniquement | ActualDeliveryDate lu | ActualDeliveryDate émis | **Partiel** — DeliveryLocation, adresse de livraison et DeliveryParty non représentés |
-| BG-16 | cac:PaymentMeans | Un seul PaymentInfo | Premier IBAN trouvé dans l'ensemble des blocs ; code, référence et BIC également recherchés séparément | Un seul bloc émis, uniquement si PaymentInfo possède un IBAN | **Partiel** — occurrences multiples non conservées ; les champs peuvent provenir de blocs différents ; un moyen sans IBAN est perdu |
+| BG-16 | cac:PaymentMeans | paymentInfos[] / PaymentInfo | Chaque bloc est lu indépendamment ; code, référence, IBAN et BIC restent groupés | Tous les blocs représentés sont émis ; compte financier facultatif | **Présent pour les occurrences et champs représentés** — regroupement, moyens sans IBAN et collection corrigés (PR #14) ; cartes et mandats restent hors modèle |
 | BT-81 | PaymentMeansCode | PaymentInfo.paymentMeansCode | Lu si le bloc de paiement est traité | Émis | **Présent** pour les moyens pris en charge par PaymentInfo ; liste locale à examiner séparément |
 | BT-83 | PaymentID | PaymentInfo.paymentReference | Lu | Émis | **Présent** |
 | BG-17 | PayeeFinancialAccount | PaymentInfo.iban / bic | IBAN et BIC lus | IBAN et BIC émis | **Partiel** — nom du compte et autres métadonnées non représentés |
@@ -135,13 +135,43 @@ Les mentions « testé » ne sont indiquées que lorsqu'un test ciblé a été r
 | — | Price/BaseQuantity | Pas de propriété dédiée conservant la valeur source | Lu puis intégré au calcul du prix unitaire | Non émis | **Partiel** — la valeur BaseQuantity d'origine est perdue |
 | — | Price/AllowanceCharge | Pas de propriété dédiée | Non lu | Non émis | **Absent** — remise sur prix unitaire |
 
-## 6. Points d'attention issus de l'import de documents tiers
+## 6. Notes de crédit (CreditNote) — couverture spécifique
+
+Le modèle métier est largement partagé : PeppolCreditNote hérite de EN16931Invoice, lui-même fondé sur InvoiceBase. Les parties, adresses, paiements, TVA, totaux et la plupart des données de ligne réutilisent donc les mêmes propriétés et traitements. Cela ne signifie pas que l'import et l'export XML sont automatiquement équivalents.
+
+### Différences UBL prises en compte à l'export
+
+CreditNoteXmlExporter spécialise XmlExporter pour écrire la racine CreditNote et son namespace propre, CreditNoteTypeCode, CreditNoteLine et CreditedQuantity à la place des éléments correspondants d'Invoice. PeppolCreditNote utilise le code de type 381 par défaut.
+
+Les règles de signe et les cas de correction doivent néanmoins être vérifiés au niveau du profil et des documents réels ; ne pas déduire qu'un avoir est simplement une facture dont tous les montants sont négatifs.
+
+### Écart important repéré dans l'import
+
+L'import est délégué à XmlImporter::fromUbl(), mais les XPath observés sont encore spécifiques à Invoice pour plusieurs éléments :
+- le type de document est lu depuis cbc:InvoiceTypeCode, avec le défaut 380 ;
+- les lignes sont recherchées sous cac:InvoiceLine ;
+- la quantité est lue depuis cbc:InvoicedQuantity.
+
+Or un CreditNote utilise respectivement cbc:CreditNoteTypeCode, cac:CreditNoteLine et cbc:CreditedQuantity. À la lecture du code, cela expose un risque majeur : l'import d'un avoir peut perdre ses lignes et retomber sur le type 380. Ce constat doit être confirmé par un test d'import dédié et traité dans une PR fonctionnelle distincte ; la PR documentaire ne corrige pas ce comportement.
+
+### Couverture à vérifier spécifiquement pour CreditNote
+
+- import strict et lenient d'un XML CreditNote réel ou d'une fixture représentative ;
+- conservation du type de document 381 et des autres codes de type autorisés pour CreditNote ;
+- import/export de toutes les lignes, de leur quantité créditée, prix, TVA et remises ;
+- références à la facture d'origine (BillingReference) et éventuelles références multiples ;
+- comportement des montants et des signes, notamment en présence de lignes négatives ;
+- validation des contraintes spécifiques au profil Peppol BIS CreditNote et, lorsqu'elles s'appliquent, UBL.BE.
+
+Tant que ces tests ne sont pas présents, la couverture CreditNote doit être considérée comme partiellement vérifiée, même si l'export dispose d'un exportateur spécialisé et que le modèle est partagé.
+
+## 7. Points d'attention issus de l'import de documents tiers
 
 | Cas rencontré ou possible | Comportement observé | Conséquence pratique |
 |---|---|---|
 | PartyIdentification / PartyTaxScheme multiples ou avec scheme | L'import lit un CompanyID du premier PartyTaxScheme et un CompanyID de PartyLegalEntity ; il ne lit aucun PartyIdentification ni les schemes de ces identifiants. | Identifiants complémentaires et attributs de schéma perdus sans anomalie ; ne pas confondre BT-29/46, BT-30/47 et BT-31/48. |
-| Vendeur sans numéro de TVA | `loadSeller()` quitte avant de construire Party si le nom ou la TVA manque. | Toute la partie vendeur peut être omise, même si d'autres identifiants et une adresse sont présents ; le cas n'est pas signalé comme anomalie dédiée. |
-| Acheteur avec adresse postale incomplète | `loadBuyer()` quitte si l'un des composants adresse, ville, code postal ou pays manque. | L'acheteur peut être omis entièrement au lieu de conserver ses autres données ; comportement identique strict/lenient. |
+| Vendeur sans numéro de TVA | Le vendeur n'est plus abandonné uniquement parce que BT-31 est absent ; le nom reste nécessaire au modèle. | Les autres données du vendeur peuvent être conservées sans TVA ; les identifiants alternatifs ne sont toutefois pas tous modélisés. (PR #15) |
+| Acheteur avec adresse postale incomplète | Rue, ville et code postal peuvent être absents (null) ; le code pays reste obligatoire. | L'acheteur et ses autres données peuvent être conservés malgré une adresse partielle. (PR #15) |
 
 
 Cette liste sert à attirer l'attention sur des cas qui peuvent être rencontrés dans des XML provenant d'autres logiciels. Elle ne signifie pas que chaque cas doit être pris en charge immédiatement.
@@ -149,8 +179,8 @@ Cette liste sert à attirer l'attention sur des cas qui peuvent être rencontré
 | Cas rencontré ou possible | Comportement observé | Conséquence pratique |
 |---|---|---|
 | PaymentTerms sans IBAN exploitable | BT-20 est chargé avant la recherche d'un IBAN et stocké indépendamment dans InvoiceBase.paymentTerms | Pas de perte de BT-20 ; les données PaymentMeans sans IBAN restent non représentées par le modèle actuel |
-| Plusieurs BillingReference | Premier ID et première date recherchés séparément ; une seule référence est exportée | Références supplémentaires perdues ; si la première référence n'a pas de date et qu'une suivante en a une, la date suivante peut être associée au premier numéro |
-| Plusieurs PaymentMeans ou moyen sans IBAN | Un seul PaymentInfo ; les valeurs IBAN, PaymentMeansCode, PaymentID et BIC sont extraites par requêtes globales indépendantes ; l'export exige un IBAN | Occurrences supplémentaires perdues ; risque de combiner des champs de PaymentMeans différents ; les moyens sans compte représentable sont ignorés sans anomalie dédiée |
+| Plusieurs BillingReference | Chaque référence est désormais lue comme un groupe ID/date cohérent ; une seule référence reste représentable | Plus de mélange ID/date entre groupes ; les références supplémentaires restent non représentables (PR #13) |
+| Plusieurs PaymentMeans ou moyen sans IBAN | Collection de PaymentInfo ; chaque bloc est importé séparément et un IBAN n'est pas requis pour créer le moyen | Les groupes représentés sont conservés sans mélange de champs ; les structures de carte et mandat restent non modélisées (PR #14) |
 | AdditionalDocumentReference avec ExternalReference/URI | URI, ID, DocumentTypeCode et DocumentDescription sont conservés dans ExternalDocumentReference ; aucun téléchargement n'est effectué | Référence externe disponible au round-trip et dans le rendu HTML (PR #10) |
 | BT-120 texte d'exonération | Le texte source est conservé séparément de BT-121 et réémis tel quel lorsqu'il existe (PR #8) | Pas de perte du libellé source ; BT-120 seul est représentable |
 | Price/BaseQuantity | La quantité de base est absorbée dans le prix unitaire | Valeurs et structure source non restituées à l'identique |
@@ -164,7 +194,7 @@ Cette liste sert à attirer l'attention sur des cas qui peuvent être rencontré
 | BT-107 / BT-108 déclarés | Les deux montants sont chargés et comparés séparément en mode lenient (PR #9) | Incohérences identifiées indépendamment, sans les confondre avec BT-109 |
 | Valeurs avec précision décimale inhabituelle | Les champs de type Amount restent arrondis/émis à deux décimales ; les quantités, prix unitaires et taux sont exportés sans limitation artificielle à deux décimales. Les valeurs internes restent des float et certains constructeurs de montants, dont VatBreakdown, arrondissent à deux décimales. | Risque de perte de précision à l'import ou lors de calculs internes ; le formatage des champs non-Amount a été corrigé dans la PR #7 |
 
-## 7. Comment utiliser cette matrice
+## 8. Comment utiliser cette matrice
 
 Lorsqu'un manque est observé, décider dans cet ordre :
 
@@ -176,7 +206,7 @@ Lorsqu'un manque est observé, décider dans cet ordre :
 
 Les absences facultatives et les règles BR sont à examiner séparément. La matrice ne décide pas qu'une propriété doit être ajoutée ; elle rend visible ce que la bibliothèque préserve aujourd'hui.
 
-## 8. Sujets secondaires conservés dans les notes approfondies
+## 9. Sujets secondaires conservés dans les notes approfondies
 
 Le document [peppol-coverage-audit.md](peppol-coverage-audit.md) conserve les investigations plus détaillées réalisées pendant la première passe, notamment :
 
@@ -190,9 +220,9 @@ Le document [peppol-coverage-audit.md](peppol-coverage-audit.md) conserve les in
 Ces éléments constituent un réservoir d'observations pour les étapes suivantes. Ils ne sont pas tous à implémenter ; les décisions seront prises en fonction des besoins belges et des factures réellement rencontrées.
 
 
-## 9. Synthèse de l'audit et priorités de fiabilisation
+## 10. Synthèse de l'audit et priorités de fiabilisation
 
-Cette synthèse classe les constats selon leur impact potentiel sur une facture entrante. Elle ne transforme pas les limites recensées en demandes automatiques de développement : les évolutions de modèle restent à confirmer à partir de documents réels et des besoins des applications clientes.
+Cette synthèse classe les constats selon leur impact potentiel sur une facture ou une note de crédit entrante. Elle ne transforme pas les limites recensées en demandes automatiques de développement : les évolutions de modèle restent à confirmer à partir de documents réels et des besoins des applications clientes.
 
 ### Priorité 1 — Éviter les factures incomplètes ou les associations erronées
 
@@ -204,18 +234,17 @@ Ces cas méritent une attention avant l'ajout de nouvelles propriétés UBL, car
 | Construction de l'acheteur | Une adresse postale incomplète peut entraîner l'omission de tout l'acheteur. | Construire la partie avec les informations disponibles et traiter séparément l'adresse incomplète. Ne pas perdre EndpointID, nom ou autres identifiants. |
 | BillingReference | Les premières valeurs ID et IssueDate sont recherchées séparément : une date appartenant à une référence ultérieure peut être associée au premier numéro. | Corriger d'abord l'import pour lire chaque groupe comme une unité. Ajouter des tests de plusieurs références et de date absente. La collection complète peut suivre si le besoin est confirmé. |
 | PaymentMeans | Les champs sont recherchés indépendamment dans le document et peuvent être mélangés entre plusieurs blocs ; un moyen sans IBAN disparaît. | Lire chaque bloc indépendamment et ne pas exiger un IBAN pour représenter tout moyen de paiement. Signaler les occurrences non représentées. Une collection complète dépendra des usages réels. |
-| currencyID des montants | L'attribut n'est pas contrôlé ; une devise incohérente peut être interprétée comme la devise du document et réémise ainsi. | Ajouter un contrôle explicite de cohérence avec BT-5 et signaler les anomalies. Ne pas prétendre gérer BT-6 / BT-111 par ce contrôle. |
 | Pièces jointes | Une pièce jointe avec MIME absent/non pris en charge, filename absent ou Base64 invalide peut être ignorée sans anomalie dédiée. | Rendre la perte visible en mode lenient et définir le comportement strict. Ne pas abandonner silencieusement une pièce jointe invalide. |
 
-**Ordre de traitement suggéré :** commencer par les retours anticipés vendeur/acheteur et les associations BillingReference/PaymentMeans, car ils peuvent produire une facture structurellement trompeuse. Ajouter ensuite les contrôles d'attributs monétaires et les avertissements de pièces jointes. Chaque correction doit avoir des tests strict et lenient et vérifier que les montants déclarés dans le XML restent la source de vérité en import lenient.
+**Ordre de traitement suggéré :** les problèmes de construction des parties et de regroupement BillingReference/PaymentMeans ont été corrigés dans les PR #13 à #15. Les prochaines vérifications prioritaires concernent les pertes silencieuses de pièces jointes et la couverture spécifique des notes de crédit. Les contrôles currencyID restent une piste de faible priorité, compte tenu de la rareté des factures en devises dans les usages actuels.
 
 ### Priorité 2 — Préserver les identifiants et les groupes répétables utiles
 
 | Sujet | Limite | Décision proposée |
 |---|---|---|
 | PartyIdentification / PartyLegalEntity / PartyTaxScheme | Identifiants de fonctions différentes confondus dans companyId ; schemes et occurrences multiples perdus ; export parfois sémantiquement différent de la source. | Sujet important pour l'interopérabilité, notamment avec des factures étrangères. Examiner des exemples belges, français et luxembourgeois avant de définir une API distincte pour identifiants de partie, numéro légal et identifiants fiscaux. Éviter une collection générique trop abstraite sans cas concret. |
-| Plusieurs BillingReference | Une seule référence représentable et exportable. | Après correction de l'association ID/date, ajouter une collection compatible avec l'API scalaire si des factures entrantes en comportent réellement plusieurs. |
-| Plusieurs PaymentMeans | Un seul PaymentInfo représentable ; cartes et mandats non modélisés. | Après correction de l'import par bloc, étendre à une collection si plusieurs moyens sont utilisés dans les factures reçues. Cartes et mandats peuvent rester hors périmètre sans besoin démontré. |
+| Plusieurs BillingReference | Une seule référence représentable et exportable, même si l'association ID/date est désormais correcte. | Ajouter une collection uniquement si des factures entrantes réelles en comportent plusieurs. |
+| Plusieurs PaymentMeans | Une collection de PaymentInfo est désormais disponible ; cartes et mandats ne sont pas modélisés. | Vérifier les moyens réellement utilisés ; les cartes et mandats peuvent rester hors périmètre sans besoin démontré. |
 | CommodityClassification | Une seule classification, sans métadonnées complètes de la liste. | Faible priorité en l'absence de factures métier qui utilisent plusieurs classifications ou listVersionID. |
 
 ### Priorité 3 — Limites acceptables tant qu'aucun besoin concret n'apparaît
@@ -225,7 +254,7 @@ Ces cas méritent une attention avant l'ajout de nouvelles propriétés UBL, car
 - **Price/AllowanceCharge** : remise propre au prix unitaire non prise en charge. À traiter sur exemple réel, en vérifiant l'effet sur le prix net et les calculs.
 - **BT-114 PayableRoundingAmount** : absent du modèle. À ajouter si des factures entrantes l'utilisent ; ne pas confondre avec l'arrondi général des montants.
 - **Contact, adresse étendue, PayeeParty, TaxRepresentativeParty, cartes et mandats** : couverture partielle ou absente, à prioriser selon les documents réellement échangés.
-- **BT-6 / BT-111 (devise comptable TVA)** : limitation assumée pour les factures émises par les applications actuelles. Conserver le constat comme risque d'import, mais ne pas engager une prise en charge sans facture entrante concernée.
+- **BT-6 / BT-111 (devise comptable TVA) et currencyID distinct** : limitations conservées et documentées, mais très faible priorité compte tenu de la rareté des factures en devises dans les usages actuels. Réexaminer uniquement sur réception d'un XML réel qui en dépend.
 
 ### Précision et source de vérité des montants
 
