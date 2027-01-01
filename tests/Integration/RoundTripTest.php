@@ -66,9 +66,9 @@ class RoundTripTest extends TestCase
         $invoice = $this->buildInvoiceBase();
         $xml = (new XmlExporter($invoice))->toUbl21();
 
-        $dom = new \\DOMDocument();
+        $dom = new \DOMDocument();
         $this->assertTrue($dom->loadXML($xml));
-        $xpath = new \\DOMXPath($dom);
+        $xpath = new \DOMXPath($dom);
         $xpath->registerNamespace('ubl', 'urn:oasis:names:specification:ubl:schema:xsd:Invoice-2');
         $xpath->registerNamespace('cac', 'urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2');
         $xpath->registerNamespace('cbc', 'urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2');
@@ -106,7 +106,7 @@ class RoundTripTest extends TestCase
             $supplierParty->parentNode?->insertBefore($billingReference, $supplierParty);
         }
 
-        $imported = \\PeppolInvoice::fromXml($dom->saveXML(), strict: true);
+        $imported = \PeppolInvoice::fromXml($dom->saveXML(), strict: true);
 
         $this->assertSame('FIRST-REFERENCE', $imported->getPrecedingInvoiceNumber());
         $this->assertNull($imported->getPrecedingInvoiceDate());
