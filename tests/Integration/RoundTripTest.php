@@ -462,6 +462,32 @@ class RoundTripTest extends TestCase
             $customText,
             array_values($lenientImport->getVatBreakdown())[0]->getExemptionReasonText()
         );
+
+        // BT-120 peut aussi être utilisé seul, sans code BT-121.
+        $textOnly = new \PeppolInvoice('INV-EXEMPT-TEXT-ONLY-001', '2025-03-15');
+        $textOnly->setDueDate('2025-04-15');
+        $textOnly->setSeller($this->makeParty('Vendeur SA', 'BE0123456789'));
+        $textOnly->setBuyer($this->makeParty('Acheteur SPRL', 'BE0987654321'));
+        $textOnly->addLine(
+            id: '1',
+            name: 'Opération exonérée',
+            quantity: 1.0,
+            unitCode: 'C62',
+            unitPrice: 100.00,
+            vatCategory: 'E',
+            vatRate: 0.0
+        );
+        $textOnly->calculateTotals();
+        $textOnlyReason = 'Exonération décrite en texte libre, sans code VATEX.';
+        array_values($textOnly->getVatBreakdown())[0]->setExemptionReasonText($textOnlyReason);
+
+        $textOnlyXml = (new XmlExporter($textOnly))->toUbl21();
+        $textOnlyImport = \PeppolInvoice::fromXml($textOnlyXml);
+        $textOnlyVat = array_values($textOnlyImport->getVatBreakdown())[0];
+
+        $this->assertNull($textOnlyVat->getExemptionReason());
+        $this->assertSame($textOnlyReason, $textOnlyVat->getExemptionReasonText());
+        $this->assertSame([], $textOnlyVat->validate());
     }
 
     public function testImportLenientPreserveDeclaredVatBreakdownWhenInconsistent(): void
