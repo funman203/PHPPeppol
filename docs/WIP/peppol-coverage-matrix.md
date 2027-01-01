@@ -2,7 +2,7 @@
 
 > **Document de travail prioritaire** — première cartographie pratique du modèle PHP, de l'import XML et de l'export XML.
 >
-> **Référentiel de départ :** facture UBL 2.1 / Peppol BIS Billing 3.0.22-hotfix, état du dépôt inspecté le 2027-01-01.  
+> **Référentiel de départ :** facture UBL 2.1 / Peppol BIS Billing 3.0.22-hotfix, état du dépôt inspecté le 2027-01-01. Les PR #7 à #12 sont désormais intégrées à `main` ; cette matrice a été actualisée pour les corrections #7 à #10.  
 > **Document complémentaire :** [notes approfondies, anomalies, règles BR et sujets techniques](peppol-coverage-audit.md).
 
 ## Objectif et périmètre
@@ -83,9 +83,9 @@ Les mentions « testé » ne sont indiquées que lorsqu'un test ciblé a été r
 | BG-18 | CardAccount | Pas de modèle dédié | Non lu | Non émis | **Absent** |
 | BG-19 | PaymentMandate | Pas de modèle dédié | Non lu | Non émis | **Absent** |
 | BT-20 | PaymentTerms/Note | InvoiceBase.paymentTerms | Lu indépendamment de PaymentMeans et de la présence d'un IBAN | Émis indépendamment | **Présent** — corrigé dans la PR #7 |
-| BG-24 | cac:AdditionalDocumentReference | attachedDocuments[] / AttachedDocument | Plusieurs occurrences parcourues, mais uniquement si EmbeddedDocumentBinaryObject existe | Documents embarqués émis | **Partiel** — références externes, identifiant source et certaines métadonnées non conservés |
+| BG-24 | cac:AdditionalDocumentReference | attachedDocuments[] / AttachedDocument + externalDocumentReferences[] / ExternalDocumentReference | Les occurrences sont parcourues ; les pièces jointes binaires et les références avec ExternalReference/URI sont chargées séparément | Les pièces jointes binaires et références externes sont réémises | **Présent pour les deux formes principales** — les références externes conservent ID, URI, DocumentTypeCode et DocumentDescription ; pas de téléchargement du document |
 | BG-24 / pièce jointe | cac:Attachment/cbc:EmbeddedDocumentBinaryObject | AttachedDocument.content / filename / mimeType | Binaire, nom et type MIME lus | Binaire Base64, nom et type MIME émis | **Présent** pour les pièces jointes embarquées |
-| — | ExternalReference/URI | Pas de propriété dédiée | Ignoré si aucune pièce binaire n'est présente | Non émis | **Absent** |
+| — | ExternalReference/URI | ExternalDocumentReference.id / uri / description / documentType | URI conservée sans téléchargement, avec ID et métadonnées disponibles | Réémise dans Attachment/ExternalReference | **Présent** — prise en charge ajoutée dans la PR #10 |
 
 ## 4. Remises, TVA et totaux
 
@@ -100,11 +100,11 @@ Les mentions « testé » ne sont indiquées que lorsqu'un test ciblé a été r
 | BT-116 / BT-117 | TaxableAmount / TaxAmount dans TaxSubtotal | VatBreakdown.baseAmount / taxAmount | Lus puis arrondis à deux décimales par le constructeur VatBreakdown | Émis à deux décimales | **Présent pour le format Amount**, mais la précision excédentaire du XML source est perdue à l'import ; pas de devise distincte conservée |
 | BT-118 | TaxCategory/ID | VatBreakdown.category | Lu | Émis | **Présent** pour les catégories locales ; liste et contexte à examiner |
 | BT-119 | TaxCategory/Percent | VatBreakdown.vatRate | Lu ; absence convertie en 0 | Toujours émis | **Partiel** — distinction absent/0 perdue ; précision limitée à deux décimales à l'export |
-| BT-120 | TaxExemptionReason (texte) | Pas de propriété dédiée | Texte source ignoré | Texte reconstruit depuis le code VATEX local | **Partiel** — le texte original n'est pas conservé |
+| BT-120 | TaxExemptionReason (texte) | VatBreakdown.exemptionReasonText | Lu puis réappliqué après recalcul des ventilations, en strict et lenient | Texte source exact prioritaire ; repli sur le libellé VATEX si absent | **Présent** — texte libre conservé indépendamment du code BT-121 ; BT-120 seul accepté pour les catégories concernées (PR #8) |
 | BT-121 | TaxExemptionReasonCode | VatBreakdown.exemptionReason (code) | Lu | Émis si présent | **Présent** — validation du code non uniforme selon le chemin de construction/import |
 | BT-106 | LegalMonetaryTotal/LineExtensionAmount | Total lignes calculé / importedTotals | Lu en mode lenient | Calculé puis émis | **Présent avec réserve** — précision source à examiner |
-| BT-107 | LegalMonetaryTotal/AllowanceTotalAmount | Calculé depuis AllowanceCharge ; pas de conservation distincte repérée | Non chargé explicitement | Dérivé des remises | **Partiel** — valeur déclarée non comparée séparément |
-| BT-108 | LegalMonetaryTotal/ChargeTotalAmount | Calculé depuis AllowanceCharge ; pas de conservation distincte repérée | Non chargé explicitement | Dérivé des majorations | **Partiel** — valeur déclarée non comparée séparément |
+| BT-107 | LegalMonetaryTotal/AllowanceTotalAmount | InvoiceBase.importedTotals.allowanceTotal | Lu en mode lenient ; comparé séparément à la somme recalculée des remises | Dérivé des remises document | **Présent en import lenient** — écart signalé sous la clé allowanceTotal et valeur déclarée restaurée si incohérence (PR #9) |
+| BT-108 | LegalMonetaryTotal/ChargeTotalAmount | InvoiceBase.importedTotals.chargeTotal | Lu en mode lenient ; comparé séparément à la somme recalculée des majorations | Dérivé des majorations document | **Présent en import lenient** — écart signalé sous la clé chargeTotal et valeur déclarée restaurée si incohérence (PR #9) |
 | BT-109 | LegalMonetaryTotal/TaxExclusiveAmount | Total HT | Lu en mode lenient | Calculé puis émis | **Présent** — validation arithmétique et conservation source à distinguer |
 | BT-112 | LegalMonetaryTotal/TaxInclusiveAmount | Total TVAC | Lu en mode lenient | Calculé puis émis | **Présent** — validation arithmétique et conservation source à distinguer |
 | BT-113 | LegalMonetaryTotal/PrepaidAmount | prepaidAmount | Lu et stocké | Émis si positif | **Présent** |
@@ -140,16 +140,16 @@ Cette liste sert à attirer l'attention sur des cas qui peuvent être rencontré
 
 | Cas rencontré ou possible | Comportement observé | Conséquence pratique |
 |---|---|---|
-| PaymentTerms sans IBAN exploitable | Le chargement de BT-20 intervient après la recherche d'un IBAN et peut être court-circuité | Perte de conditions de paiement pourtant indépendantes du moyen de paiement |
+| PaymentTerms sans IBAN exploitable | BT-20 est chargé avant la recherche d'un IBAN et stocké indépendamment dans InvoiceBase.paymentTerms | Pas de perte de BT-20 ; les données PaymentMeans sans IBAN restent non représentées par le modèle actuel |
 | Plusieurs BillingReference | Seule la première occurrence est lue et une seule est exportée | Références précédentes supplémentaires perdues |
 | Plusieurs PaymentMeans ou moyen sans IBAN | Un seul PaymentInfo ; le chargement actuel suppose un IBAN | Données de paiement par carte / mandat ou occurrences supplémentaires ignorées |
-| AdditionalDocumentReference avec ExternalReference/URI | Les références sans contenu binaire embarqué sont ignorées | Perte d'un lien vers un justificatif externe |
+| AdditionalDocumentReference avec ExternalReference/URI | URI, ID, DocumentTypeCode et DocumentDescription sont conservés dans ExternalDocumentReference ; aucun téléchargement n'est effectué | Référence externe disponible au round-trip et dans le rendu HTML (PR #10) |
 | BT-120 texte d'exonération | Le texte original n'est pas lu ; il est reconstruit à l'export depuis VATEX | Texte source potentiellement différent perdu |
 | Price/BaseQuantity | La quantité de base est absorbée dans le prix unitaire | Valeurs et structure source non restituées à l'identique |
 | Price/AllowanceCharge | La remise propre au prix unitaire n'est pas prise en charge | Montant net du prix potentiellement différent ou structure non préservée |
 | Plusieurs CommodityClassification | Première occurrence uniquement | Classifications secondaires perdues |
 | TaxCurrencyCode / deuxième TaxTotal | BT-6 et BT-111 ne sont pas représentés | Cas de devise comptable secondaire non préservé |
-| BT-107 / BT-108 déclarés | Pas de conservation/comparaison séparée repérée | Une incohérence propre à ces totaux peut ne pas être identifiée précisément |
+| BT-107 / BT-108 déclarés | Les deux montants sont chargés et comparés séparément en mode lenient (PR #9) | Incohérences identifiées indépendamment, sans les confondre avec BT-109 |
 | Valeurs avec précision décimale inhabituelle | Les champs de type Amount restent arrondis/émis à deux décimales ; les quantités, prix unitaires et taux sont exportés sans limitation artificielle à deux décimales. Les valeurs internes restent des float et certains constructeurs de montants, dont VatBreakdown, arrondissent à deux décimales. | Risque de perte de précision à l'import ou lors de calculs internes ; le formatage des champs non-Amount a été corrigé dans la PR #7 |
 
 ## 7. Comment utiliser cette matrice
