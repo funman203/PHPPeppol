@@ -350,7 +350,7 @@ class RoundTripTest extends TestCase
 
     public function testImportLenientKeepsInvoiceWhenDocumentChargeHasNoMatchingExemptLine(): void
     {
-        $original = new \\PeppolInvoice('INV-EXEMPT-CHARGE-001', '2025-03-15');
+        $original = new \PeppolInvoice('INV-EXEMPT-CHARGE-001', '2025-03-15');
         $original->setDueDate('2025-04-15');
         $original->setSeller($this->makeParty('Vendeur SA', 'BE0123456789'));
         $original->setBuyer($this->makeParty('Acheteur SPRL', 'BE0987654321'));
@@ -366,10 +366,10 @@ class RoundTripTest extends TestCase
         $original->calculateTotals();
 
         $xml = (new XmlExporter($original))->toUbl21();
-        $dom = new \\DOMDocument();
+        $dom = new \DOMDocument();
         $this->assertTrue($dom->loadXML($xml));
 
-        $xpath = new \\DOMXPath($dom);
+        $xpath = new \DOMXPath($dom);
         $xpath->registerNamespace('ubl', 'urn:oasis:names:specification:ubl:schema:xsd:Invoice-2');
         $xpath->registerNamespace('cac', 'urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2');
         $xpath->registerNamespace('cbc', 'urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2');
@@ -423,9 +423,9 @@ class RoundTripTest extends TestCase
         $taxTotal->parentNode->insertBefore($charge, $taxTotal);
 
         try {
-            \\PeppolInvoice::fromXml($dom->saveXML(), strict: false);
+            \PeppolInvoice::fromXml($dom->saveXML(), strict: false);
             $this->fail('Une majoration sans ligne de même catégorie doit être signalée en mode lenient.');
-        } catch (\\Peppol\\Exceptions\\ImportWarningException $e) {
+        } catch (\Peppol\Exceptions\ImportWarningException $e) {
             $imported = $e->getInvoice();
 
             $this->assertSame([], $e->getWarnings(), 'Les ventilations partielles ne doivent pas être comparées.');
