@@ -46,10 +46,11 @@ class ApplicationResponseTest extends TestCase
         }
     }
 
-    public function testDocumentResponseCodeInvalide(): void
+    public function testDocumentResponsePreservesUnknownCode(): void
     {
-        $this->expectException(\InvalidArgumentException::class);
-        new DocumentResponse('XX', 'INV-001');
+        $dr = new DocumentResponse('XX', 'INV-001');
+        $this->assertSame('XX', $dr->getResponseCode());
+        $this->assertSame('XX', $dr->getStatusLabel());
     }
 
     public function testDocumentResponseReferenceVide(): void
