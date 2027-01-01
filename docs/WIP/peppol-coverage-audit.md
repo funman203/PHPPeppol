@@ -615,6 +615,9 @@ La liste de modèles est une liste de départ, à compléter avec les classes ef
 |---|---|---|---|
 | 2027-01-01 | 0 — Cadrage | Référentiel Peppol 3.0.22-hotfix identifié ; premières classes, import/export et validations parcourus ; constats préliminaires consignés | Continuer par l'inventaire exhaustif du tree Invoice, puis remplir le mapping sans modifier le code |
 | 2027-01-01 | 1 à 7 — Première passe | Inventaire structurel du tree Invoice ajouté ; rapprochement initial des classes / importer / exporter ; cardinalités répétables et champs perdus relevés ; état XSD/Schematron vérifié dans le dépôt et la CI | Compléter la matrice détaillée BT par BT et vérifier chaque élément avec les tests / pages normatives |
+| 2027-01-01 | 2 à 6 — Détail initial | Matrices des champs racine, Parties/Adresses, Paiements, Lignes/Articles/Prix ajoutées ; validators PHP et règles prioritaires BR / PEPPOL rapprochés | Continuer la couverture leaf-by-leaf et vérifier systématiquement les règles restantes contre les artefacts versionnés |
+| 2027-01-01 | 7 — XSD / Schematron | Tests, CI, Composer, CLI et arborescence contrôlés ; aucun validateur XSD / Schematron actif confirmé | Vérifier éventuellement l'historique Git, puis décider d'une stratégie de validation XSD / Schematron réellement exécutable |
+
 
 ---
 
@@ -1206,11 +1209,11 @@ Il faut ajouter des tests de round-trip couvrant BaseQuantity différent de 1 et
 |---|---|---|
 | 0 — Cadrage | Effectué | Référentiel 3.0.22-hotfix, tree et périmètre distingués |
 | 1 — Inventaire tree | Inventaire structurel effectué | Compléter BT par élément et vérifier les règles spécifiques des pages de détail |
-| 2 — Modèle PHP | Première passe des classes principales | Construire le mapping complet et confirmer chaque absence / cardinalité |
-| 3 — Import XML | Première passe des groupes principaux | Compléter élément par élément, vérifier tous les chemins et cas multi-occurrences |
-| 4 — Export XML | Première passe des éléments générés | Compléter élément par élément et tester ordre / cardinalités / attributs |
-| 5 — Validation des valeurs | Non commencé en profondeur | Auditer les listes et validations existantes champ par champ |
-| 6 — Règles EN 16931 / Peppol / UBL.BE | Première matrice des règles et écarts de validate() ajoutée en section 11.11 | Compléter BR / PEPPOL et relier chaque règle à des tests positifs / négatifs |
+| 2 — Modèle PHP | Première passe des classes principales et des groupes Party, Address, Payment, InvoiceLine effectuée ; matrices racine et sous-groupes ajoutées | Compléter les champs leaf-by-leaf restants (Tax, références, AdditionalDocumentReference, Price) et confirmer chaque cardinalité / attribut |
+| 3 — Import XML | Première passe des groupes racine et sous-groupes Party / Payment / InvoiceLine effectuée | Compléter Tax, LegalMonetaryTotal, documents joints et chaque attribut ; ajouter tests pour les occurrences répétables |
+| 4 — Export XML | Première passe des groupes racine et sous-groupes Party / Payment / InvoiceLine effectuée | Compléter Tax, LegalMonetaryTotal, documents joints et vérifier ordre / cardinalités / attributs |
+| 5 — Validation des valeurs | Première matrice des contrôles PHP existants ajoutée ; contrôles adresse, EAS, IBAN/BIC, unités, TVA et AllowanceCharge examinés | Comparer chaque liste normalisée à sa source et vérifier les niveaux format / liste / checksum / contexte |
+| 6 — Règles EN 16931 / Peppol / UBL.BE | Première matrice des écarts de validate() ajoutée ; règles prioritaires R003, R010/R020, BR-CO-13 à 17, 18 à 26 identifiées | Compléter le registre exhaustif, distinguer règles générales et nationales et relier chaque règle à des tests positifs / négatifs |
 | 7 — XSD / Schematron / PHP | Première vérification du dépôt effectuée : pas de validateur XSD/Schematron actif confirmé ; seuls validate() PHP et des tests XPath sont présents | Décider de l'architecture et du référentiel d'artefacts ; éventuellement vérifier l'historique Git |
 | 8 — Plan d'implémentation | Non commencé | Attendre la fin de l'audit |
 
@@ -1226,9 +1229,9 @@ Il faut ajouter des tests de round-trip couvrant BaseQuantity différent de 1 et
 
 ### Reprise immédiate
 
-La prochaine session doit reprendre à l'étape 2 avec une matrice leaf-by-leaf des groupes complexes. La section 11.6 constitue la première matrice opérationnelle des éléments racine. Priorités :
+La prochaine session doit poursuivre l'audit documentaire sans modifier le code. Les sections 11.6 à 11.11 contiennent désormais une première matrice des éléments racine, des groupes complexes et des validations. La couverture n'est pas encore exhaustive. Priorités :
 
-1. Compléter le mapping leaf-by-leaf en partant de la section 10, en ajoutant BT exact, nom de propriété PHP, méthode d'import et méthode d'export.
+1. Compléter le mapping leaf-by-leaf en partant de la section 10, notamment pour TaxTotal / TaxSubtotal, LegalMonetaryTotal, AdditionalDocumentReference et leurs attributs ; ajouter pour chaque champ le BT exact, la propriété PHP, la méthode d'import et la méthode d'export.
 2. Confirmer toutes les observations de section 11 et 12 par références de code et tests existants ; ne pas créer de nouvelles fonctionnalités à ce stade.
-3. Étudier les écarts de cardinalité les plus structurants : BillingReference, PaymentMeans, TaxTotal / BT-6 / BT-111, PartyIdentification et CommodityClassification.
-4. Ajouter ensuite la matrice des règles et validations, sans modifier le mode lenient ni le traitement de la source de vérité XML avant un lot spécifique.
+3. Étudier les écarts de cardinalité les plus structurants : BillingReference, PaymentMeans, TaxTotal / BT-6 / BT-111, PartyIdentification, PartyTaxScheme, CommodityClassification et AdditionalItemProperty.
+4. Compléter le registre des règles normatives et leur statut de validation, puis définir les premiers tests manquants. Ne pas modifier le mode lenient ni le traitement de la source de vérité XML avant un lot spécifique.
