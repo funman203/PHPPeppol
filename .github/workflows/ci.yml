@@ -44,7 +44,7 @@ jobs:
       - name: Install dependencies
         run: composer install --prefer-dist --no-interaction --no-progress
 
-      # 5. Vérification du code (si PHPStan est configuré)
+      # 5. Analyse statique du code
       - name: Static analysis (PHPStan)
         run: vendor/bin/phpstan analyse src --level=8
 
