@@ -394,18 +394,20 @@ class XmlExporter
 
         $this->addPostalAddress($xml, $party, $seller->getAddress());
 
-        $partyTaxScheme = $xml->createElementNS(
-            'urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2',
-            'cac:PartyTaxScheme'
-        );
-        $this->addElement($xml, $partyTaxScheme, 'cbc:CompanyID', $seller->getVatId() ?? '');
-        $taxScheme = $xml->createElementNS(
-            'urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2',
-            'cac:TaxScheme'
-        );
-        $this->addElement($xml, $taxScheme, 'cbc:ID', 'VAT');
-        $partyTaxScheme->appendChild($taxScheme);
-        $party->appendChild($partyTaxScheme);
+        if ($seller->getVatId()) {
+            $partyTaxScheme = $xml->createElementNS(
+                'urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2',
+                'cac:PartyTaxScheme'
+            );
+            $this->addElement($xml, $partyTaxScheme, 'cbc:CompanyID', $seller->getVatId());
+            $taxScheme = $xml->createElementNS(
+                'urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2',
+                'cac:TaxScheme'
+            );
+            $this->addElement($xml, $taxScheme, 'cbc:ID', 'VAT');
+            $partyTaxScheme->appendChild($taxScheme);
+            $party->appendChild($partyTaxScheme);
+        }
 
         $partyLegalEntity = $xml->createElementNS(
             'urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2',
@@ -509,19 +511,27 @@ class XmlExporter
             'urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2',
             'cac:PostalAddress'
         );
-        $this->addElement($xml, $postalAddress, 'cbc:StreetName', $address->getStreetName());
+        if ($address->getStreetName() !== null && $address->getStreetName() !== '') {
+            $this->addElement($xml, $postalAddress, 'cbc:StreetName', $address->getStreetName());
+        }
         if ($address->getAdditionalStreetName()) {
             $this->addElement($xml, $postalAddress, 'cbc:AdditionalStreetName', $address->getAdditionalStreetName());
         }
-        $this->addElement($xml, $postalAddress, 'cbc:CityName', $address->getCityName());
-        $this->addElement($xml, $postalAddress, 'cbc:PostalZone', $address->getPostalZone());
+        if ($address->getCityName() !== null && $address->getCityName() !== '') {
+            $this->addElement($xml, $postalAddress, 'cbc:CityName', $address->getCityName());
+        }
+        if ($address->getPostalZone() !== null && $address->getPostalZone() !== '') {
+            $this->addElement($xml, $postalAddress, 'cbc:PostalZone', $address->getPostalZone());
+        }
 
-        $country = $xml->createElementNS(
-            'urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2',
-            'cac:Country'
-        );
-        $this->addElement($xml, $country, 'cbc:IdentificationCode', $address->getCountryCode());
-        $postalAddress->appendChild($country);
+        if ($address->getCountryCode() !== '') {
+            $country = $xml->createElementNS(
+                'urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2',
+                'cac:Country'
+            );
+            $this->addElement($xml, $country, 'cbc:IdentificationCode', $address->getCountryCode());
+            $postalAddress->appendChild($country);
+        }
         $parent->appendChild($postalAddress);
     }
 

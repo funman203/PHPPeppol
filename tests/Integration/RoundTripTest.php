@@ -800,6 +800,31 @@ class RoundTripTest extends TestCase
     // Helpers
     // =========================================================================
 
+    public function testImportPreservesSellerWithoutVatAndPartialPostalAddress(): void
+    {
+        $invoice = $this->buildInvoiceBase();
+        $invoice->setSeller(new \Peppol\Models\Party(
+            'Vendeur sans TVA SA',
+            new \Peppol\Models\Address('', 'Liège', '', 'BE'),
+            null,
+            '0123456789',
+            null,
+            new \Peppol\Models\ElectronicAddress('0208', '0123456789')
+        ));
+
+        $xml = (new XmlExporter($invoice))->toUbl21();
+        $imported = \PeppolInvoice::fromXml($xml, strict: true);
+
+        $seller = $imported->getSeller();
+        $this->assertSame('Vendeur sans TVA SA', $seller->getName());
+        $this->assertNull($seller->getVatId());
+        $this->assertSame('0123456789', $seller->getCompanyId());
+        $this->assertNull($seller->getAddress()->getStreetName());
+        $this->assertSame('Liège', $seller->getAddress()->getCityName());
+        $this->assertNull($seller->getAddress()->getPostalZone());
+        $this->assertSame('BE', $seller->getAddress()->getCountryCode());
+    }
+
     private function buildInvoiceBase(): \PeppolInvoice
     {
         $invoice = new \PeppolInvoice('INV-TEST-001', '2025-03-15', '380', 'EUR');

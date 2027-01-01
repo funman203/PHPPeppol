@@ -47,9 +47,9 @@ class EN16931Invoice extends InvoiceBase
      * 
      * @param string $name Nom
      * @param string $vatId Numéro de TVA
-     * @param string $streetName Rue
-     * @param string $postalZone Code postal
-     * @param string $cityName Ville
+     * @param string|null $streetName Rue
+     * @param string|null $postalZone Code postal
+     * @param string|null $cityName Ville
      * @param string $countryCode Code pays
      * @param string|null $companyId Numéro d'entreprise
      * @param string|null $email Email
@@ -60,9 +60,9 @@ class EN16931Invoice extends InvoiceBase
     public function setSellerFromData(
         string $name,
         string $vatId,
-        string $streetName,
-        string $postalZone,
-        string $cityName,
+        ?string $streetName,
+        ?string $postalZone,
+        ?string $cityName,
         string $countryCode,
         ?string $companyId = null,
         ?string $email = null,

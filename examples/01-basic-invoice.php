@@ -21,6 +21,8 @@ $invoice = new PeppolInvoice(
 );
 
 // ========== DÉFINITION DU FOURNISSEUR ==========
+// streetName, postalZone et cityName sont facultatifs : passez null si
+// une composante de l'adresse n'est pas connue (les getters renverront null).
 
 $invoice->setSellerFromData(
     name: 'ACME SPRL',
@@ -36,6 +38,7 @@ $invoice->setSellerFromData(
 );
 
 // ========== DÉFINITION DU CLIENT ==========
+// Les composantes rue, code postal et ville peuvent également être null.
 
 $invoice->setBuyerFromData(
     name: 'Client SA',

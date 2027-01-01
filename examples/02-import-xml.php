@@ -52,10 +52,12 @@ echo "Devise: " . $invoice->getDocumentCurrencyCode() . "\n\n";
 // Fournisseur
 echo "--- Fournisseur ---\n";
 $seller = $invoice->getSeller();
+// Les getters d'adresse retournent ?string : une composante absente vaut null.
+// Utiliser ?? '' (ou tester null) avant de l'afficher.
 echo "Nom: " . $seller->getName() . "\n";
 echo "TVA: " . $seller->getVatId() . "\n";
-echo "Adresse: " . $seller->getAddress()->getStreetName() . ", ";
-echo $seller->getAddress()->getPostalZone() . " " . $seller->getAddress()->getCityName() . "\n";
+echo "Adresse: " . ($seller->getAddress()->getStreetName() ?? "") . ", ";
+echo ($seller->getAddress()->getPostalZone() ?? "") . " " . ($seller->getAddress()->getCityName() ?? "") . "\n";
 if ($seller->getEmail()) {
     echo "Email: " . $seller->getEmail() . "\n";
 }
@@ -68,8 +70,8 @@ echo "Nom: " . $buyer->getName() . "\n";
 if ($buyer->getVatId()) {
     echo "TVA: " . $buyer->getVatId() . "\n";
 }
-echo "Adresse: " . $buyer->getAddress()->getStreetName() . ", ";
-echo $buyer->getAddress()->getPostalZone() . " " . $buyer->getAddress()->getCityName() . "\n\n";
+echo "Adresse: " . ($buyer->getAddress()->getStreetName() ?? "") . ", ";
+echo ($buyer->getAddress()->getPostalZone() ?? "") . " " . ($buyer->getAddress()->getCityName() ?? "") . "\n\n";
 
 // Lignes de facture
 echo "--- Lignes de facture ---\n";
