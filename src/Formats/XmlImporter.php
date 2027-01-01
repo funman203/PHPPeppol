@@ -1073,8 +1073,27 @@ class XmlImporter
         $prepaid = (float) self::getXPathValue($xpath, '//cac:LegalMonetaryTotal/cbc:PrepaidAmount', '0');
         $payable = (float) self::getXPathValue($xpath, '//cac:LegalMonetaryTotal/cbc:PayableAmount', '0');
         $taxAmount = (float) self::getXPathValue($xpath, '/ubl:Invoice/cac:TaxTotal/cbc:TaxAmount', '0');
+        $allowanceTotal = (float) self::getXPathValue(
+            $xpath,
+            '//cac:LegalMonetaryTotal/cbc:AllowanceTotalAmount',
+            '0'
+        );
+        $chargeTotal = (float) self::getXPathValue(
+            $xpath,
+            '//cac:LegalMonetaryTotal/cbc:ChargeTotalAmount',
+            '0'
+        );
 
-        $invoice->setImportedTotals($lineExtension, $taxExclusive, $taxInclusive, $prepaid, $payable, $taxAmount);
+        $invoice->setImportedTotals(
+            $lineExtension,
+            $taxExclusive,
+            $taxInclusive,
+            $prepaid,
+            $payable,
+            $taxAmount,
+            $allowanceTotal,
+            $chargeTotal
+        );
         // Synchronisation du prépaiement pour le calcul correct de payableAmount
         $invoice->setPrepaidAmount($prepaid);
     }

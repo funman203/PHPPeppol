@@ -276,7 +276,7 @@ abstract class InvoiceBase implements \JsonSerializable
      * Utilisé par checkImportedTotals() pour détecter des écarts entre
      * les totaux déclarés dans le XML et les totaux recalculés depuis les lignes.
      *
-     * @var array{lineExtension:float, taxExclusive:float, taxInclusive:float, prepaid:float, payable:float, taxAmount:float}|null
+     * @var array{lineExtension:float, allowanceTotal:float, chargeTotal:float, taxExclusive:float, taxInclusive:float, prepaid:float, payable:float, taxAmount:float}|null
      */
     private ?array $importedTotals = null;
 
@@ -980,6 +980,8 @@ abstract class InvoiceBase implements \JsonSerializable
      * @param float $prepaid       Montant prépayé (cbc:PrepaidAmount)
      * @param float $payable       Montant à payer (cbc:PayableAmount)
      * @param float $taxAmount     Total TVA (cbc:TaxAmount de TaxTotal)
+     * @param float $allowanceTotal Total des remises document (BT-107)
+     * @param float $chargeTotal    Total des majorations document (BT-108)
      * @return void
      */
     public function setImportedTotals(
@@ -988,10 +990,14 @@ abstract class InvoiceBase implements \JsonSerializable
         float $taxInclusive,
         float $prepaid,
         float $payable,
-        float $taxAmount
+        float $taxAmount,
+        float $allowanceTotal = 0.0,
+        float $chargeTotal = 0.0
     ): void {
         $this->importedTotals = [
             'lineExtension' => $lineExtension,
+            'allowanceTotal' => $allowanceTotal,
+            'chargeTotal' => $chargeTotal,
             'taxExclusive' => $taxExclusive,
             'taxInclusive' => $taxInclusive,
             'prepaid' => $prepaid,
@@ -1003,7 +1009,7 @@ abstract class InvoiceBase implements \JsonSerializable
     /**
      * Retourne les totaux importés depuis le XML source, ou null si non chargés
      *
-     * @return array{lineExtension:float, taxExclusive:float, taxInclusive:float, prepaid:float, payable:float, taxAmount:float}|null
+     * @return array{lineExtension:float, allowanceTotal:float, chargeTotal:float, taxExclusive:float, taxInclusive:float, prepaid:float, payable:float, taxAmount:float}|null
      */
     public function getImportedTotals(): ?array
     {
@@ -1031,6 +1037,8 @@ abstract class InvoiceBase implements \JsonSerializable
         }
 
         $recalcLineExtension = 0.0;
+        $recalcAllowanceTotal = 0.0;
+        $recalcChargeTotal = 0.0;
         $recalcTaxExclusive = 0.0;
         $recalcTaxAmount = 0.0;
 
@@ -1043,12 +1051,16 @@ abstract class InvoiceBase implements \JsonSerializable
 
         foreach ($this->allowanceCharges as $ac) {
             if ($ac->isAllowance()) {
+                $recalcAllowanceTotal += $ac->getAmount();
                 $recalcTaxExclusive -= $ac->getAmount();
             } else {
+                $recalcChargeTotal += $ac->getAmount();
                 $recalcTaxExclusive += $ac->getAmount();
             }
         }
 
+        $recalcAllowanceTotal = round($recalcAllowanceTotal, 2);
+        $recalcChargeTotal = round($recalcChargeTotal, 2);
         $recalcTaxExclusive = round($recalcTaxExclusive, 2);
 
         // Agréger les bases par taux de TVA, puis calculer la TVA par groupe
@@ -1075,6 +1087,8 @@ abstract class InvoiceBase implements \JsonSerializable
         $warnings = [];
         foreach ([
             'lineExtension' => round($recalcLineExtension, 2),
+            'allowanceTotal' => $recalcAllowanceTotal,
+            'chargeTotal' => $recalcChargeTotal,
             'taxExclusive' => $recalcTaxExclusive,
             'taxInclusive' => $recalcTaxInclusive,
             'payable' => $recalcPayable,
@@ -1388,19 +1402,10 @@ abstract class InvoiceBase implements \JsonSerializable
         $this->payableAmount = $this->importedTotals['payable'];
         $this->prepaidAmount = $this->importedTotals['prepaid'];
 
-        // Ces sommes sont indépendantes de l'affectation TVA et peuvent être
-        // restaurées même si calculateTotals() s'est interrompu en cours de route.
-        $this->sumOfAllowances = 0.0;
-        $this->sumOfCharges = 0.0;
-        foreach ($this->allowanceCharges as $ac) {
-            if ($ac->isAllowance()) {
-                $this->sumOfAllowances += $ac->getAmount();
-            } else {
-                $this->sumOfCharges += $ac->getAmount();
-            }
-        }
-        $this->sumOfAllowances = round($this->sumOfAllowances, 2);
-        $this->sumOfCharges = round($this->sumOfCharges, 2);
+        // Les totaux déclarés (BT-107/BT-108) sont conservés séparément des
+        // détails BG-20/BG-21, qui peuvent être incomplets ou incohérents.
+        $this->sumOfAllowances = $this->importedTotals['allowanceTotal'];
+        $this->sumOfCharges = $this->importedTotals['chargeTotal'];
 
         if ($this->importedVatBreakdown !== null) {
             $this->vatBreakdown = $this->importedVatBreakdown;
