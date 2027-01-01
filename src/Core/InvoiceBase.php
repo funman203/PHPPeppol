@@ -190,9 +190,9 @@ abstract class InvoiceBase implements \JsonSerializable
     // =========================================================================
 
     /**
-     * @var PaymentInfo|null Informations de paiement (BG-16, BG-17)
+     * @var array<PaymentInfo> Informations de paiement (BG-16, BG-17)
      */
-    protected ?PaymentInfo $paymentInfo = null;
+    protected array $paymentInfos = [];
 
     /**
      * @var string|null Conditions de paiement (BT-20)
@@ -766,7 +766,32 @@ abstract class InvoiceBase implements \JsonSerializable
      */
     public function setPaymentInfo(PaymentInfo $paymentInfo): self
     {
-        $this->paymentInfo = $paymentInfo;
+        $this->paymentInfos = [$paymentInfo];
+        return $this;
+    }
+
+    /**
+     * Ajoute un bloc PaymentMeans sans écraser les autres (BG-16, BG-17).
+     */
+    public function addPaymentInfo(PaymentInfo $paymentInfo): self
+    {
+        $this->paymentInfos[] = $paymentInfo;
+        return $this;
+    }
+
+    /**
+     * Remplace l'ensemble des blocs PaymentMeans.
+     *
+     * @param array<PaymentInfo> $paymentInfos
+     */
+    public function setPaymentInfos(array $paymentInfos): self
+    {
+        foreach ($paymentInfos as $paymentInfo) {
+            if (!$paymentInfo instanceof PaymentInfo) {
+                throw new \InvalidArgumentException('Chaque élément doit être une instance de PaymentInfo.');
+            }
+        }
+        $this->paymentInfos = array_values($paymentInfos);
         return $this;
     }
 
@@ -784,8 +809,8 @@ abstract class InvoiceBase implements \JsonSerializable
         $this->paymentTerms = $paymentTerms;
 
         // Propagation dans PaymentInfo si elle existe déjà
-        if ($this->paymentInfo !== null) {
-            $this->paymentInfo->setPaymentTerms($paymentTerms);
+        foreach ($this->paymentInfos as $paymentInfo) {
+            $paymentInfo->setPaymentTerms($paymentTerms);
         }
 
         return $this;
@@ -1628,7 +1653,17 @@ abstract class InvoiceBase implements \JsonSerializable
      */
     public function getPaymentInfo(): ?PaymentInfo
     {
-        return $this->paymentInfo;
+        return $this->paymentInfos[0] ?? null;
+    }
+
+    /**
+     * Retourne tous les blocs PaymentMeans (BG-16, BG-17).
+     *
+     * @return array<PaymentInfo>
+     */
+    public function getPaymentInfos(): array
+    {
+        return $this->paymentInfos;
     }
 
     /**
