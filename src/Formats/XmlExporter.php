@@ -642,20 +642,30 @@ class XmlExporter
 
     private function addTaxTotals(\DOMDocument $xml, \DOMElement $invoice): void
     {
-        foreach ($this->invoice->getVatBreakdown() as $vat) {
-            $taxTotal = $xml->createElementNS(
-                'urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2',
-                'cac:TaxTotal'
-            );
+        $vatBreakdowns = $this->invoice->getVatBreakdown();
 
-            $taxAmount = $xml->createElementNS(
-                'urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2',
-                'cbc:TaxAmount',
-                number_format($vat->getTaxAmount(), 2, '.', '')
-            );
-            $taxAmount->setAttribute('currencyID', $this->invoice->getDocumentCurrencyCode());
-            $taxTotal->appendChild($taxAmount);
+        if (empty($vatBreakdowns)) {
+            return;
+        }
 
+        // UBL prévoit un seul cac:TaxTotal au niveau du document.
+        // Le montant global est repris tel quel depuis la facture : l'exporteur
+        // ne recalcule jamais les montants importés ou déjà calculés.
+        $taxTotal = $xml->createElementNS(
+            'urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2',
+            'cac:TaxTotal'
+        );
+
+        $taxAmount = $xml->createElementNS(
+            'urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2',
+            'cbc:TaxAmount',
+            number_format($this->invoice->getTotalVatAmount(), 2, '.', '')
+        );
+        $taxAmount->setAttribute('currencyID', $this->invoice->getDocumentCurrencyCode());
+        $taxTotal->appendChild($taxAmount);
+
+        // Chaque ventilation constitue un cac:TaxSubtotal du TaxTotal unique.
+        foreach ($vatBreakdowns as $vat) {
             $taxSubtotal = $xml->createElementNS(
                 'urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2',
                 'cac:TaxSubtotal'
@@ -702,8 +712,9 @@ class XmlExporter
             $taxCategory->appendChild($taxSchemeVat);
             $taxSubtotal->appendChild($taxCategory);
             $taxTotal->appendChild($taxSubtotal);
-            $invoice->appendChild($taxTotal);
         }
+
+        $invoice->appendChild($taxTotal);
     }
 
     // =========================================================================
