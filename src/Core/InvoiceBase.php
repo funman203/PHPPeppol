@@ -1055,8 +1055,6 @@ abstract class InvoiceBase implements \JsonSerializable
         $recalcAllowanceTotal = 0.0;
         $recalcChargeTotal = 0.0;
         $recalcTaxExclusive = 0.0;
-        $recalcTaxAmount = 0.0;
-
         // BT-131 : somme des montants nets des lignes
         // BT-109 : montant net après remises/majorations document
         foreach ($this->invoiceLines as $line) {
