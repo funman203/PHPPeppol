@@ -430,7 +430,7 @@ Ne pas fusionner plusieurs catégories de changements dans une même PR si cela 
 | Payee | BG-10, cac:PayeeParty, 0..1 | InvoiceBase expose seller et buyer ; pas de Payee repéré | Vérifier tout support indirect et les règles BR-17 |
 | Représentant fiscal du vendeur | BG-11 / BG-12 | Pas de propriété dédiée repérée dans InvoiceBase | Vérifier UBL.BE et modèles de Party ; déterminer si applicable |
 | Sous-entité d'adresse / troisième ligne | cbc:CountrySubentity / cac:AddressLine | Address expose streetName, additionalStreetName, cityName, postalZone, countryCode ; pas de champ dédié repéré pour ces éléments | Vérifier import/export et décider de la représentation |
-| Texte du motif d'exonération TVA | cbc:TaxExemptionReason | VatBreakdown contient exemptionReason (code) ; pas de propriété texte repérée | Vérifier la distinction code / texte dans importer/exporter |
+| Texte du motif d'exonération TVA | cbc:TaxExemptionReason | VatBreakdown contient exemptionReason = code BT-121 ; pas de propriété pour le texte BT-120 | Vérifier la distinction code / texte dans importer/exporter |
 | Documents justificatifs externes | cac:AdditionalDocumentReference / cac:ExternalReference | AttachedDocument contient filename, mimeType, content, description, size, documentType | Vérifier URL externe, identifiant/schemeID, métadonnées et cardinalités |
 
 Ne pas traiter cette table comme liste exhaustive. Elle donne des points de départ concrets pour l'audit.
@@ -617,11 +617,15 @@ La liste de modèles est une liste de départ, à compléter avec les classes ef
 | 2027-01-01 | 1 à 7 — Première passe | Inventaire structurel du tree Invoice ajouté ; rapprochement initial des classes / importer / exporter ; cardinalités répétables et champs perdus relevés ; état XSD/Schematron vérifié dans le dépôt et la CI | Compléter la matrice détaillée BT par BT et vérifier chaque élément avec les tests / pages normatives |
 | 2027-01-01 | 2 à 6 — Détail initial | Matrices des champs racine, Parties/Adresses, Paiements, Lignes/Articles/Prix ajoutées ; validators PHP et règles prioritaires BR / PEPPOL rapprochés | Continuer la couverture leaf-by-leaf et vérifier systématiquement les règles restantes contre les artefacts versionnés |
 | 2027-01-01 | 7 — XSD / Schematron | Tests, CI, Composer, CLI et arborescence contrôlés ; aucun validateur XSD / Schematron actif confirmé | Vérifier éventuellement l'historique Git, puis décider d'une stratégie de validation XSD / Schematron réellement exécutable |
+| 2027-01-01 | 5 / 6 — TVA | Distinction normative BT-120 (texte) / BT-121 (code) vérifiée ; comportement d'import/export/validation de VatBreakdown documenté, avec écarts BR-CL-22 et règles de catégories | Vérifier la liste VATEX actuelle et compléter les règles contextuelles de la matrice |
 
 
 ---
 
 ## 9. Références
+- BT-120 — VAT exemption reason text (November 2026 release): https://docs.peppol.eu/poacc/billing/3.0/2026-Q4/syntax/ubl-invoice/cac-TaxTotal/cac-TaxSubtotal/cac-TaxCategory/cbc-TaxExemptionReason/
+- BT-121 — VAT exemption reason code / VATEX (November 2026 release): https://docs.peppol.eu/poacc/billing/3.0/2026-Q4/syntax/ubl-invoice/cac-TaxTotal/cac-TaxSubtotal/cac-TaxCategory/cbc-TaxExemptionReasonCode/
+- Règles VAT exemption (BR-CL-22, BR-S-10, BR-Z-10, BR-E-10, BR-AE-10, BR-IC-10, BR-G-10, BR-O-10): https://docs.peppol.eu/poacc/billing/3.0/2026-Q4/rules/ubl-tc434/
 - Règles globales de calcul EN 16931 (BR-CO-10 à BR-CO-26) : https://docs.peppol.eu/poacc/billing/3.0/2026-Q4/rules/ubl-tc434/
 - PEPPOL-EN16931-R003 — buyer reference ou purchase order obligatoire : https://docs.peppol.eu/poacc/billing/3.0/2026-Q4/rules/ubl-peppol/PEPPOL-EN16931-R003/
 - PEPPOL-EN16931-R010 / R020 — endpoints électroniques Buyer / Seller : https://docs.peppol.eu/poacc/billing/3.0/2026-Q4/rules/ubl-peppol/
@@ -894,7 +898,7 @@ Cette section est une première passe issue de la lecture du code. Elle ne rempl
 | PaymentTerms (BT-20) | paymentTerms | Oui | Oui | Présent ; règles de présence à revoir |
 | AllowanceCharge document / ligne | Collections et modèle AllowanceCharge | Oui pour les principaux champs | Oui pour les principaux champs | Présent partiel ; vérifier toutes règles et listes de motifs |
 | TaxTotal / TaxSubtotal | totalVatAmount + VatBreakdown | Lit le premier TaxTotal / les sous-totaux directs | Un TaxTotal avec sous-totaux | Partiel : BT-6 / BT-111 non gérés |
-| VAT exemption reason | Code uniquement dans VatBreakdown | Code importé ; texte non préservé | Texte reconstruit depuis VATEX | Partiel : BT-121 texte source perdu |
+| VAT exemption reason | Code uniquement dans VatBreakdown | Code importé ; texte non préservé | Texte reconstruit depuis VATEX | Partiel : BT-120 texte source perdu ; BT-121 code seul conservé |
 | LegalMonetaryTotal | Totaux scalaires principaux | Lit les principaux totaux | Émet les principaux totaux | Partiel : PayableRoundingAmount absent |
 | InvoiceLine / Item / Price | InvoiceLine riche, mais non exhaustive | Champs principaux et certaines références | Champs principaux et certaines références | Partiel : voir détails ci-dessous |
 
@@ -928,8 +932,8 @@ Cette section est une première passe issue de la lecture du code. Elle ne rempl
 
 - La propriété importedTotals conserve les principaux totaux de LegalMonetaryTotal et la TVA globale prise depuis le premier TaxTotal.
 - loadDeclaredVatBreakdown lit les TaxSubtotal du premier TaxTotal au niveau racine ; c'est cohérent avec le schéma attendu (seul le TaxTotal principal porte les sous-totaux), mais le second TaxTotal BT-111 n'est pas traité.
-- VatBreakdown conserve catégorie, taux, base, taxe et code d'exonération ; il ne conserve pas le texte BT-121 original.
-- XmlExporter reconstruit le texte BT-121 depuis InvoiceConstants::VAT_EXEMPTION_REASONS, ce qui ne permet pas de round-tripper le texte arbitraire ou local fourni par l'émetteur.
+- VatBreakdown conserve catégorie, taux, base, taxe et code BT-121 ; il ne conserve pas le texte BT-120 original.
+- XmlExporter reconstruit le texte BT-120 depuis InvoiceConstants::VAT_EXEMPTION_REASONS, ce qui ne permet pas de round-tripper le texte source BT-120 éventuellement fourni par l'émetteur.
 - LegalMonetaryTotal n'a pas de propriété pour PayableRoundingAmount (BT-114).
 - Le modèle de taxe actuel est compatible avec le cas standard à un TaxTotal / une devise ; il n'exprime pas encore BT-6 + BT-111.
 
@@ -982,7 +986,7 @@ Cette matrice est volontairement limitée aux éléments directs de l'Invoice et
 | BT-20 | cac:PaymentTerms/cbc:Note | paymentTerms | loadPaymentInfo() lit le premier PaymentTerms/Note seulement après avoir trouvé un IBAN dans PaymentMeans ; si aucun IBAN n'est présent, la méthode retourne avant de charger BT-20 | addPaymentTerms() | Aucun test PaymentTerms identifié ; l'import ne charge le Note qu'après avoir trouvé un IBAN | Partiel |
 | BG-20 / BG-21 | cac:AllowanceCharge document | allowanceCharges[] | loadAllowanceCharges() boucle sur les enfants directs | addAllowanceCharges() boucle sur la collection | testRoundTripRemiseDocument et tests de calcul associés | Présent pour la structure principale ; règles de détails à auditer |
 | BT-110 / BT-111 | cac:TaxTotal | totalVatAmount + vatBreakdown[] ; pas de deuxième montant TVA en devise comptable | loadDeclaredTotals() lit le premier TaxAmount ; loadDeclaredVatBreakdown() lit les sous-totaux | addTaxTotals() émet exactement un TaxTotal | testUneSeuleBaliseTaxTotalContientToutesLesVentilations ; tests de round-trip TVA | Présent pour le cas standard ; BT-6 / BT-111 absents |
-| BG-23 | cac:TaxTotal/cac:TaxSubtotal | vatBreakdown[] / VatBreakdown | loadDeclaredVatBreakdown() boucle sur les TaxSubtotal du premier TaxTotal | addTaxTotals() boucle sur les ventilations | testUneSeuleBaliseTaxTotalContientToutesLesVentilations ; tests lenient de RoundTripTest | Présent pour les ventilations standards ; texte BT-121 non conservé |
+| BG-23 | cac:TaxTotal/cac:TaxSubtotal | vatBreakdown[] / VatBreakdown | loadDeclaredVatBreakdown() boucle sur les TaxSubtotal du premier TaxTotal | addTaxTotals() boucle sur les ventilations | testUneSeuleBaliseTaxTotalContientToutesLesVentilations ; tests lenient de RoundTripTest | Présent pour les ventilations standards ; texte BT-120 non conservé ; le code BT-121 est conservé |
 | BG-22 | cac:LegalMonetaryTotal | Totaux scalaires principaux | loadDeclaredTotals() charge les montants principaux | addMonetaryTotals() exporte les montants principaux | testLegalMonetaryTotalObligatoires, testMontantsAvecCurrencyId, tests de calcul | Partiel : BT-114 PayableRoundingAmount absent |
 | BG-25 | cac:InvoiceLine | invoiceLines[] / InvoiceLine | loadInvoiceLines() boucle sur les occurrences | addInvoiceLines() boucle sur les occurrences | Tests lignes de XmlValidationTest et nombreux tests RoundTripTest | Partiel : plusieurs enfants et sous-groupes restent manquants |
 
@@ -1004,7 +1008,7 @@ Créer ultérieurement des tests ciblés pour au minimum :
 - CommodityClassification multiple, listVersionID, AdditionalItemProperty ;
 - InvoiceLine/AccountingCost ;
 - Price/BaseQuantity différent de 1 et Price/AllowanceCharge discount ;
-- conservation du texte d'exonération BT-121 importé ;
+- conservation du texte d'exonération BT-120 importé ;
 - import strict et lenient de champs optionnels non reconnus, en particulier la différence de comportement et la remontée des anomalies.
 
 
@@ -1112,7 +1116,7 @@ Cette section distingue quatre comportements qui ne doivent pas être confondus 
 | BT-9 / BT-20 échéance / conditions | Date d'échéance vérifiée si elle est définie ; conditions de paiement champ texte | BR-CO-25 | Pas de contrôle lié au montant dû positif ; BT-20 est en outre perdu dans certains imports sans IBAN (cf. section 11.6) |
 | BG-20 / BG-21 AllowanceCharge document | AllowanceCharge::validate() contrôle montant non négatif, catégorie, présence de base si pourcentage et cohérence base × taux | BR-CO-21 / BR-CO-22, BR-CO-33 à BR-CO-40, règles décimales | Contrôles métier partiels ; raison ou code raison obligatoire non vérifié |
 | BG-27 / BG-28 AllowanceCharge ligne | InvoiceLine contient une collection, mais InvoiceLine::validate() ne l'inspecte pas | BR-CO-23 / BR-CO-24, BR-41 à BR-44 | Les raisons obligatoires ne sont pas vérifiées ; validation récursive manquante |
-| BG-23 TaxSubtotal | VatBreakdown::validate() vérifie motif requis selon certaines catégories, montants non négatifs et relation taxable × taux | BR-45 à BR-48 ; BR-CO-17 ; BR-CO-18 | Contrôle présent mais tolérance d'écart de 0,02 ; doit être comparé exactement aux règles d'arrondi officielles |
+| BG-23 TaxSubtotal / BT-120 / BT-121 | VatBreakdown conserve le code BT-121 uniquement ; aucun champ pour le texte BT-120 | Import lit TaxExemptionReasonCode ; TaxExemptionReason est ignoré | Export écrit BT-121 puis reconstruit BT-120 depuis la description VATEX locale | VatBreakdown::validate() exige un code pour E/AE/K/G/O, sans valider l'appartenance VATEX ; InvoiceLine::setVatExemptionReason() vérifie le code via VAT_EXEMPTION_REASONS | Partiel : BR-CL-22 non garanti sur les objets VatBreakdown importés ; règles de présence/interdiction/correspondance selon catégorie incomplètes |
 | BT-110 / BT-112 / BT-115 totaux | calculateTotals() calcule TVA globale, TTC et payable ; validate() ne vérifie que taxExclusiveAmount != 0 quand des lignes existent | BR-CO-14 / BR-CO-15 / BR-CO-16 | Les calculs existent, mais validate() ne vérifie pas ces formules sur les valeurs actives |
 | BT-109 total HT | calculateTotals() applique somme lignes - remises + majorations ; validate() utilise le code BR-CO-13 pour un simple test sentinelle | BR-CO-10 à BR-CO-13 | Le calcul est présent ; la validation normative de la formule ne l'est pas |
 | Totaux lors de l'import lenient | checkImportedTotals() compare plusieurs totaux XML globaux et ventilations aux résultats recalculés | BR-CO-10 à BR-CO-17 selon les champs chargés | Mécanisme de warning utile mais différent d'une validation Schematron ; certains champs (BT-107 / 108, BT-114) ne sont pas chargés individuellement |
@@ -1148,6 +1152,56 @@ Une fois les mappings confirmés, les premiers contrôles PHP candidats sont :
 8. Validation de schemeID et des codes/listes à partir de référentiels versionnés et complets.
 
 Ces candidats doivent être testés séparément des validations de confort déjà présentes. Il faudra également décider quelles règles nationales ou dépendantes du pays sont implémentées en PHP et lesquelles restent dans le Schematron officiel.
+
+
+
+### 11.12 Motifs d'exonération TVA : distinction BT-120 / BT-121
+
+Le vocabulaire normatif est le suivant :
+
+- **BT-120 — VAT exemption reason text** : élément cbc:TaxExemptionReason, texte explicatif.
+- **BT-121 — VAT exemption reason code** : élément cbc:TaxExemptionReasonCode, code de la liste CEF VATEX.
+- Les deux éléments se trouvent sous cac:TaxTotal/cac:TaxSubtotal/cac:TaxCategory, et non dans InvoiceLine.
+- BR-CL-22 contrôle que le code BT-121 appartienne à la liste CEF VATEX.
+- Les règles de catégorie déterminent si un texte ou code est requis, interdit, ou doit exprimer le motif approprié.
+
+Références détaillées :
+- BT-120 : https://docs.peppol.eu/poacc/billing/3.0/2026-Q4/syntax/ubl-invoice/cac-TaxTotal/cac-TaxSubtotal/cac-TaxCategory/cbc-TaxExemptionReason/
+- BT-121 : https://docs.peppol.eu/poacc/billing/3.0/2026-Q4/syntax/ubl-invoice/cac-TaxTotal/cac-TaxSubtotal/cac-TaxCategory/cbc-TaxExemptionReasonCode/
+- BR-CL-22 et les règles de catégorie : https://docs.peppol.eu/poacc/billing/3.0/2026-Q4/rules/ubl-tc434/
+
+#### Comportement PHP observé
+
+1. InvoiceLine::setVatExemptionReason() accepte uniquement les catégories E, AE, K, G, O et vérifie que le code est une clé de InvoiceConstants::VAT_EXEMPTION_REASONS.
+2. Ce setter est un helper de construction de ligne ; le modèle stocke le code sur la ligne pour le calcul de la ventilation, mais l'export UBL le place ensuite au niveau TaxSubtotal conformément à Peppol.
+3. VatBreakdown ne contient qu'un champ exemptionReason, qui représente le code BT-121. Il n'existe pas de propriété séparée pour le texte BT-120.
+4. XmlImporter::loadDeclaredVatBreakdown() lit cbc:TaxExemptionReasonCode, mais ne lit pas cbc:TaxExemptionReason. Un XML qui fournit uniquement BT-120 perd donc cette information au modèle.
+5. XmlExporter::addTaxTotals() écrit le code BT-121 lorsqu'il est présent et reconstruit BT-120 à partir de InvoiceConstants::VAT_EXEMPTION_REASONS. Ce texte généré n'est pas le texte original fourni par le système source.
+6. VatBreakdown::requiresExemptionReason() retourne true pour E, AE, K, G, O. VatBreakdown::validate() exige donc un code BT-121 pour ces catégories, même si les règles Peppol de base acceptent un code BT-121 ou un texte BT-120. Le modèle est ainsi plus restrictif qu'une facture Peppol valide contenant seulement un texte BT-120.
+7. VatBreakdown::validate() ne vérifie pas que BT-121 appartient à la liste VATEX. Le constructeur et setExemptionReason() de VatBreakdown ne font pas non plus ce contrôle. Un code importé invalide peut donc ne pas être détecté par cette validation. Le contrôle de liste est réalisé uniquement par InvoiceLine::setVatExemptionReason() lors de la construction / modification d'une ligne, pas sur les ventilations importées existantes.
+8. Le contrôle requiresExemptionReason() ne vérifie pas l'interdiction d'un code ou texte d'exonération pour S (standard) et Z (zero rated), ni la correspondance sémantique du code au contexte de catégorie (par exemple VATEX-EU-G pour export). Ces aspects relèvent des règles BR-S-10, BR-Z-10, BR-E-10, BR-AE-10, BR-IC-10, BR-G-10, BR-O-10 et BR-CL-22.
+
+#### État normatif à refléter dans la matrice
+
+| Règle | Exigence Peppol | Couverture PHP actuelle |
+|---|---|---|
+| BR-CL-22 | BT-121 doit appartenir à la liste CEF VATEX | Contrôle disponible sur InvoiceLine setter seulement ; pas garanti sur VatBreakdown et valeurs importées |
+| BR-S-10 / BR-Z-10 | Aucun BT-120 ni BT-121 pour les catégories S / Z | Pas de contrôle négatif identifié dans VatBreakdown::validate() |
+| BR-E-10 | Pour catégorie E, BT-120 ou BT-121 requis | Le modèle exige BT-121 uniquement : trop restrictif si BT-120 seul |
+| BR-AE-10 / BR-IC-10 / BR-G-10 / BR-O-10 | Le texte ou code doit exprimer le motif correspondant à la catégorie | Pas de validation contextuelle identifiée |
+| Round-trip du contenu | Conserver le BT-120 source lorsqu'il est fourni, et le BT-121 lorsqu'il est fourni | BT-121 seulement ; BT-120 source perdu et reconstruit depuis une constante |
+
+Tests futurs à ajouter :
+- import / export d'un TaxSubtotal contenant uniquement BT-120 ;
+- import / export d'un TaxSubtotal contenant uniquement BT-121 ;
+- import / export avec les deux éléments présents ;
+- rejet / warning pour BT-121 invalide (BR-CL-22), y compris sur ventilation importée ;
+- catégorie S ou Z avec BT-120 / BT-121 présent (BR-S-10 / BR-Z-10) ;
+- catégorie E, AE, K, G, O avec motif manquant ;
+- catégorie G avec motif code / texte ne correspondant pas à l'export, catégorie K avec motif autre que supply, etc. ;
+- vérifier le comportement du mode lenient pour conserver les valeurs sources BT-120 et BT-121 même si elles sont invalides.
+
+La correction éventuelle doit être conçue de façon à préserver le principe d'import lenient : les valeurs déclarées dans le XML restent récupérables, les incohérences deviennent des warnings et aucun texte source n'est remplacé silencieusement.
 
 
 ## 12. Observations précises sur l'importateur / exportateur
@@ -1212,7 +1266,7 @@ Il faut ajouter des tests de round-trip couvrant BaseQuantity différent de 1 et
 | 2 — Modèle PHP | Première passe des classes principales et des groupes Party, Address, Payment, InvoiceLine effectuée ; matrices racine et sous-groupes ajoutées | Compléter les champs leaf-by-leaf restants (Tax, références, AdditionalDocumentReference, Price) et confirmer chaque cardinalité / attribut |
 | 3 — Import XML | Première passe des groupes racine et sous-groupes Party / Payment / InvoiceLine effectuée | Compléter Tax, LegalMonetaryTotal, documents joints et chaque attribut ; ajouter tests pour les occurrences répétables |
 | 4 — Export XML | Première passe des groupes racine et sous-groupes Party / Payment / InvoiceLine effectuée | Compléter Tax, LegalMonetaryTotal, documents joints et vérifier ordre / cardinalités / attributs |
-| 5 — Validation des valeurs | Première matrice des contrôles PHP existants ajoutée ; contrôles adresse, EAS, IBAN/BIC, unités, TVA et AllowanceCharge examinés | Comparer chaque liste normalisée à sa source et vérifier les niveaux format / liste / checksum / contexte |
+| 5 — Validation des valeurs | Contrôles de valeurs principales examinés ; analyse détaillée BT-120 / BT-121, VATEX et règles de catégories ajoutée | Comparer la liste VATEX embarquée à la version 3.0.22, puis poursuivre les autres code lists |
 | 6 — Règles EN 16931 / Peppol / UBL.BE | Première matrice des écarts de validate() ajoutée ; règles prioritaires R003, R010/R020, BR-CO-13 à 17, 18 à 26 identifiées | Compléter le registre exhaustif, distinguer règles générales et nationales et relier chaque règle à des tests positifs / négatifs |
 | 7 — XSD / Schematron / PHP | Première vérification du dépôt effectuée : pas de validateur XSD/Schematron actif confirmé ; seuls validate() PHP et des tests XPath sont présents | Décider de l'architecture et du référentiel d'artefacts ; éventuellement vérifier l'historique Git |
 | 8 — Plan d'implémentation | Non commencé | Attendre la fin de l'audit |
@@ -1232,6 +1286,6 @@ Il faut ajouter des tests de round-trip couvrant BaseQuantity différent de 1 et
 La prochaine session doit poursuivre l'audit documentaire sans modifier le code. Les sections 11.6 à 11.11 contiennent désormais une première matrice des éléments racine, des groupes complexes et des validations. La couverture n'est pas encore exhaustive. Priorités :
 
 1. Compléter le mapping leaf-by-leaf en partant de la section 10, notamment pour TaxTotal / TaxSubtotal, LegalMonetaryTotal, AdditionalDocumentReference et leurs attributs ; ajouter pour chaque champ le BT exact, la propriété PHP, la méthode d'import et la méthode d'export.
-2. Confirmer toutes les observations de section 11 et 12 par références de code et tests existants ; ne pas créer de nouvelles fonctionnalités à ce stade.
+2. Confirmer les observations de section 11 par références de code et tests existants ; les champs BT-120 / BT-121 et les règles TVA sont détaillés en section 11.12.
 3. Étudier les écarts de cardinalité les plus structurants : BillingReference, PaymentMeans, TaxTotal / BT-6 / BT-111, PartyIdentification, PartyTaxScheme, CommodityClassification et AdditionalItemProperty.
 4. Compléter le registre des règles normatives et leur statut de validation, puis définir les premiers tests manquants. Ne pas modifier le mode lenient ni le traitement de la source de vérité XML avant un lot spécifique.
