@@ -1137,7 +1137,17 @@ abstract class InvoiceBase implements \JsonSerializable
     {
         $this->importedVatBreakdown = [];
         foreach ($breakdown as $vat) {
-            $this->importedVatBreakdown[$vat->getKey()] = $vat;
+            $key = $vat->getKey();
+            if (isset($this->importedVatBreakdown[$key])) {
+                // Le modèle regroupe les ventilations de même catégorie,
+                // taux et motif, comme le fait calculateTotals().
+                $this->importedVatBreakdown[$key]->addAmount(
+                    $vat->getTaxableAmount(),
+                    $vat->getTaxAmount()
+                );
+            } else {
+                $this->importedVatBreakdown[$key] = $vat;
+            }
         }
     }
 
