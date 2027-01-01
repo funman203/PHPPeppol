@@ -400,9 +400,9 @@ class XmlImporter
         }
 
         $addressPath = "{$basePath}/cac:PostalAddress";
-        $streetName = self::getXPathValue($xpath, "{$addressPath}/cbc:StreetName", '') ?? '';
-        $cityName = self::getXPathValue($xpath, "{$addressPath}/cbc:CityName", '') ?? '';
-        $postalZone = self::getXPathValue($xpath, "{$addressPath}/cbc:PostalZone", '') ?? '';
+        $streetName = self::getXPathValue($xpath, "{$addressPath}/cbc:StreetName");
+        $cityName = self::getXPathValue($xpath, "{$addressPath}/cbc:CityName");
+        $postalZone = self::getXPathValue($xpath, "{$addressPath}/cbc:PostalZone");
         $countryCode = self::getXPathValue($xpath, "{$addressPath}/cac:Country/cbc:IdentificationCode", '') ?? '';
         $address = new Address($streetName, $cityName, $postalZone, $countryCode);
 
