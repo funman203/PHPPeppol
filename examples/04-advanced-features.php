@@ -26,6 +26,9 @@ echo "=== CAS 1: Plusieurs taux de TVA ===\n\n";
 
 $invoice1 = new PeppolInvoice('FAC-MULTI-001', '2025-10-30');
 
+// Les composantes rue, code postal et ville des adresses acceptent null
+// lorsqu'elles sont inconnues ; le code pays reste obligatoire.
+
 $invoice1->setSellerFromData(
     name: 'Restaurant Gastronomique SPRL',
     vatId: 'BE0477472701',
