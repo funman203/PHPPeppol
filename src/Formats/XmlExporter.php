@@ -108,7 +108,7 @@ class XmlExporter
 
         $output = $xml->saveXML();
         if ($output === false) {
-            throw new \\RuntimeException('Impossible de sérialiser la facture UBL en XML.');
+            throw new \RuntimeException('Impossible de sérialiser la facture UBL en XML.');
         }
         return $output;
     }
