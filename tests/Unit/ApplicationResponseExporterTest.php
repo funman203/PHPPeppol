@@ -28,7 +28,7 @@ class ApplicationResponseExporterTest extends TestCase
         $document->setReferenceTypeCode('380');
         $document->setReferenceIssueDate('2026-12-20');
         $document->addStatus(new ResponseStatus('PPD', 'OPStatusReason', 'Paiement partiel', 'Régler le solde', '2027-01-15'));
-        $document->addLineResponse('Ligne <incorrecte>', 'RE', '2', 'E001', 'Example');
+        $document->addLineResponse('Ligne <incorrecte>', 'RE', '2', 'E001', 'Example', 'Motif de rejet détaillé');
         $response->addDocumentResponse($document);
 
         $xml = (new ApplicationResponseExporter())->toXml($response);
@@ -48,6 +48,7 @@ class ApplicationResponseExporterTest extends TestCase
         self::assertSame('2027-01-15', $importedDocument->getStatuses()[0]->getEffectiveDate());
         self::assertSame('2', $importedDocument->getLineResponses()[0]['lineId']);
         self::assertSame('E001', $importedDocument->getLineResponses()[0]['reasonCode']);
+        self::assertSame('Motif de rejet détaillé', $importedDocument->getLineResponses()[0]['reasonText']);
     }
 
     public function testLineResponseWithoutLineIdCannotBeExportedAsFakeReference(): void
