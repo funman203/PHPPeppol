@@ -48,7 +48,7 @@ La première cartographie vise les champs utiles aux factures réellement échan
 
 Il n'est pas demandé de prendre en charge chaque élément facultatif ou spécialisé du tree UBL. La présence d'un champ dans la norme ne suffit pas à en faire une exigence d'implémentation. Les besoins liés au droit et aux usages belges sont prioritaires ; les cas internationaux ou très spécialisés seront examinés lorsqu'un besoin concret le justifie.
 
-CreditNote reste un parcours lié mais distinct : ne pas déduire sa couverture de celle d'Invoice. Les règles UBL.BE seront considérées lorsqu'elles s'appliquent aux échanges visés. ApplicationResponse / DocumentResponse restent hors du périmètre actuel.
+CreditNote reste un parcours lié mais distinct : ne pas déduire sa couverture de celle d'Invoice. Le modèle PHP est partagé et l'export dispose d'une spécialisation, mais l'import doit être audité séparément pour les éléments racine, le code type, les lignes et les quantités. Les règles UBL.BE seront considérées lorsqu'elles s'appliquent aux échanges visés. ApplicationResponse / DocumentResponse restent hors du périmètre actuel.
 
 ### 2.3 Ne pas confondre les niveaux normatifs
 
@@ -1877,7 +1877,9 @@ L'absence de `AdditionalItemProperty` est plus large, mais ce groupe sert à tra
 Aucune modification fonctionnelle n'est proposée à ce stade. Les deux cas doivent rester documentés comme pertes silencieuses potentielles en import strict comme en import lenient.
 
 
-### 14.8 Synthèse transversale et ordre de priorité
+### 14.8 Synthèse transversale et ordre de priorité — état historique
+
+Cette synthèse décrit l'état constaté avant les corrections des PR #13 à #15. Les constats sur BillingReference, PaymentMeans et les adresses partielles sont désormais supersédés par les sections de mise à jour ci-dessous et par la matrice principale. Elle est conservée comme trace de l'audit initial, pas comme liste actuelle de travaux.
 
 La première passe met en évidence une distinction essentielle : les absences de champs facultatifs ne présentent pas toutes le même risque. Les problèmes les plus importants sont ceux qui peuvent rendre l'objet importé incomplet ou lui attribuer des données qui ne correspondent pas au même groupe XML.
 
@@ -1886,7 +1888,7 @@ La première passe met en évidence une distinction essentielle : les absences d
 1. **Vendeur et acheteur omis entièrement** : les conditions de retour anticipé de loadSeller() et loadBuyer() sont trop globales. Une TVA absente ou une adresse partielle ne devrait pas entraîner la perte de tous les autres attributs de la partie. Construire ce qui est disponible et signaler séparément les données manquantes.
 2. **BillingReference** : les recherches globales indépendantes de l'ID et de la date peuvent associer deux éléments issus de références différentes. Lire chaque InvoiceDocumentReference comme un groupe indivisible. C'est un défaut de cohérence, même avant d'envisager une collection complète.
 3. **PaymentMeans** : les champs extraits par XPath global peuvent provenir de blocs différents. Lire chaque PaymentMeans indépendamment ; ne pas imposer un IBAN à tout moyen de paiement représentable.
-4. **currencyID** : les attributs des montants ne sont pas contrôlés. Un montant portant une devise différente de BT-5 risque d'être importé puis réémis dans la devise du document. Ajouter au minimum un contrôle et une anomalie explicite.
+4. **currencyID** : les attributs des montants ne sont pas contrôlés. Un montant portant une devise différente de BT-5 risque d'être importé puis réémis dans la devise du document. Ce risque est documenté, mais les factures en devises étrangères étant extrêmement rares dans les usages actuels, ce point n'est pas prioritaire et ne justifie pas un chantier sans XML réel concerné.
 5. **Pièces jointes** : les échecs de lecture (MIME, nom de fichier ou Base64) peuvent entraîner une omission silencieuse. Le mode lenient doit signaler la pièce jointe ignorée ; le comportement strict doit être défini et testé.
 
 Ces points peuvent être traités en améliorant l'import et les anomalies sans nécessairement introduire immédiatement de grandes collections dans l'API publique.
@@ -1909,3 +1911,42 @@ Ces points peuvent être traités en améliorant l'import et les anomalies sans 
 Pour chaque cas : partir d'un XML réel anonymisé ; identifier la donnée perdue ou altérée ; définir le comportement strict et lenient ; ajouter un test ciblé ; vérifier le round-trip ; préserver les totaux déclarés à l'import lenient. Une correction de fiabilité de l'import peut précéder une refonte du modèle, mais elle ne doit pas masquer les données non représentables : celles-ci doivent être conservées ou signalées explicitement.
 
 Cette synthèse termine la première passe d'analyse. Les priorités proposées sont des recommandations de fiabilisation, pas des changements fonctionnels déjà approuvés.
+
+
+### 14.9 Mise à jour après intégration des PR #13 à #15 et prise en compte des notes de crédit
+
+#### Corrections désormais intégrées
+
+- **BG-3 BillingReference (PR #13)** : l'import lit désormais l'ID et la date depuis le même InvoiceDocumentReference. Le modèle reste limité à une seule référence ; les occurrences supplémentaires ne sont pas encore représentables.
+- **BG-16 PaymentMeans (PR #14)** : InvoiceBase expose désormais une collection de PaymentInfo. Chaque PaymentMeans est importé comme un groupe cohérent et réémis séparément ; l'IBAN n'est plus une condition générale de représentation. Les cartes et mandats restent hors modèle.
+- **Parties et adresses (PR #15)** : le vendeur n'est plus abandonné uniquement en l'absence de TVA. Rue, ville et code postal peuvent être null ; le code pays reste obligatoire. L'export et le rendu HTML tiennent compte de ces valeurs nullables.
+
+Les descriptions historiques des sections 14.5 et 14.6 doivent donc être lues comme l'état avant correction. La matrice de couverture constitue désormais la référence synthétique à jour.
+
+#### Périmètre CreditNote : modèle partagé, syntaxe distincte
+
+PeppolCreditNote hérite de EN16931Invoice et réutilise InvoiceBase. Les setters métier et une grande partie des règles de calcul sont donc communs. L'export est spécialisé par CreditNoteXmlExporter, qui remplace la racine UBL, le type de document, le groupe de lignes et l'élément de quantité :
+
+- Invoice / InvoiceTypeCode / InvoiceLine / InvoicedQuantity ;
+- CreditNote / CreditNoteTypeCode / CreditNoteLine / CreditedQuantity.
+
+Il ne faut pas conclure de cette réutilisation que la couverture de CreditNote est identique à celle d'Invoice. La lecture statique de XmlImporter révèle au moins trois XPath encore spécifiques à Invoice :
+
+1. Le code de type est lu depuis cbc:InvoiceTypeCode, avec 380 comme valeur par défaut. Pour un CreditNote, le code se trouve dans cbc:CreditNoteTypeCode ; la classe PeppolCreditNote attend 381 par défaut, mais l'importeur lui transmet explicitement la valeur extraite ou le fallback 380.
+2. Les lignes sont recherchées avec cac:InvoiceLine, alors que le document CreditNote contient cac:CreditNoteLine.
+3. La quantité est lue depuis cbc:InvoicedQuantity, alors que CreditNote utilise cbc:CreditedQuantity.
+
+Ces différences constituent un risque fonctionnel important à confirmer par un test ciblé : l'import d'un avoir pourrait ne pas charger ses lignes et utiliser un code type incorrect. Ce n'est pas corrigé dans la PR documentaire ; une correction fonctionnelle séparée devra adapter l'importeur sans casser le parcours Invoice.
+
+#### Vérifications CreditNote à planifier
+
+- Ajouter des fixtures UBL CreditNote et des tests d'import strict/lenient, puis vérifier le nombre de lignes, les quantités créditées et le code type.
+- Vérifier les lignes, prix, TVA, remises/majorations, totaux déclarés et leur source de vérité en mode lenient.
+- Tester l'export puis le round-trip CreditNote, y compris les signes et les valeurs négatives utilisées par les applications.
+- Vérifier les références à la facture d'origine, les codes de type autorisés et les règles Peppol BIS / UBL.BE applicables aux notes de crédit.
+- Garder distinctes les conclusions sur Invoice et CreditNote dans les tests et dans la matrice ; une classe partagée ne prouve pas une syntaxe identique.
+
+#### Priorités révisées
+
+Les corrections des PR #13 à #15 ferment les problèmes de regroupement et de construction des parties identifiés lors de la première passe. Les prochains sujets à examiner sont la couverture d'import CreditNote et les pertes silencieuses de pièces jointes. Les contrôles currencyID / devises étrangères restent documentés mais ne sont pas prioritaires compte tenu de leur rareté dans les flux actuels.
+
