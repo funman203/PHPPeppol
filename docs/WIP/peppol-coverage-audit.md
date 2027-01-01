@@ -625,6 +625,8 @@ La liste de modèles est une liste de départ, à compléter avec les classes ef
 | 2027-01-01 | 6 — TVA par catégorie | Règles représentatives S/Z/E/AE/K/G/O/L/M/B inventoriées ; défaut d'export Percent catégorie O confirmé dans trois contextes ; règles d'exclusivité O-11 à O-14 et contraintes IC identifiées | Vérifier les règles catégorie-par-catégorie restantes et relever les méthodes PHP exactes pour chaque contrôle manquant |
 | 2027-01-01 | 5 / 6 — Décimales | BR-DEC-01/02/05/06/09-20/23-28 transcrites ; Amount vs Unit Price Amount / Percentage / Quantity distingués ; arrondis à la construction, contrôles lenient et formatage XML audités ; PriceAmount, VAT rates et MultiplierFactorNumeric tronqués à 2 décimales | Définir les tests et stratégie de validation pré-cast ; aucune correction PHP dans cette PR |
 | 2027-01-01 | 0 à 7 — Synthèse de la passe | Sections 10–11.14 complétées avec inventaire du tree, cartographies, règles principales, catégories TVA, code lists, contrôle XSD/Schematron et précision décimale ; PR toujours documentaire | Reprendre par le mapping détaillé leaf-by-leaf et la vérification des règles / attributs contre le référentiel 3.0.22-hotfix |
+| 2027-01-01 | 2 à 4 — Tax / Totaux | Correspondance détaillée TaxTotal / TaxSubtotal / LegalMonetaryTotal avec import et export ajoutée en 11.15 ; BT-107 / BT-108 non chargés / comparés, BT-114 absent, BT-6 / BT-111 non gérés, Percent / currencyID / TaxScheme à contrôler | Continuer le mapping détaillé des autres groupes et attributs avec les mêmes colonnes |
+
 
 
 
@@ -637,6 +639,11 @@ La liste de modèles est une liste de départ, à compléter avec les classes ef
 ---
 
 ## 9. Références
+- cac:TaxTotal — cardinalité, TaxAmount et TaxSubtotal : https://docs.peppol.eu/poacc/billing/3.0/syntax/ubl-invoice/cac-TaxTotal/
+- cac:TaxSubtotal — taxable amount / tax amount / TaxCategory : https://docs.peppol.eu/poacc/billing/3.0/syntax/ubl-invoice/cac-TaxTotal/cac-TaxSubtotal/
+- cac:LegalMonetaryTotal — BT-106 à BT-115 : https://docs.peppol.eu/poacc/billing/3.0/syntax/ubl-invoice/cac-LegalMonetaryTotal/
+- BR-CO-18 — at least one VAT breakdown : https://docs.peppol.eu/poacc/billing/3.0/rules/ubl-tc434/BR-CO-18/
+- BR-CO-16 — payable amount formula, including rounding amount: https://docs.peppol.eu/poacc/billing/3.0/rules/ubl-tc434/BR-CO-16/
 - Peppol BIS §7.2 — sémantique des types Amount, Unit Price Amount, Percentage et Quantity : https://docs.peppol.eu/poacc/billing/3.0/bis/
 - Peppol BIS §9 — arrondis comptables et montant net de ligne : https://docs.peppol.eu/poacc/billing/3.0/bis/
 - Peppol BIS §10.2.2 — calcul du montant net de ligne et arrondi séparé : https://docs.peppol.eu/poacc/billing/3.0/bis/
@@ -1593,6 +1600,65 @@ Recommandation d'architecture à étudier avant de coder :
 - conserver des tests distincts pour le calcul / arrondi des montants calculés et la validation de la précision des valeurs déclarées.
 
 
+
+### 11.15 TaxTotal, TaxSubtotal et LegalMonetaryTotal : mapping détaillé
+
+Cette section complète la matrice racine 11.6 avec les chemins précis et les limites observées dans les méthodes d'import / export.
+
+#### 11.15.1 TaxTotal — BG-23 et BT-110 / BT-111
+
+| Élément | Rôle normatif / cardinalité | Import (XmlImporter) | Export (XmlExporter) | Écart |
+|---|---|---|---|---|
+| cac:TaxTotal | 1..2 ; premier groupe avec breakdown, second seulement lorsque BT-6 est présent | loadDeclaredTotals() lit le premier /ubl:Invoice/cac:TaxTotal/cbc:TaxAmount ; le XPath des sous-totaux sélectionne les TaxSubtotal enfants des TaxTotal racine | addTaxTotals() émet un seul TaxTotal et retourne immédiatement si la collection VAT breakdown est vide | BT-6 / deuxième TaxTotal absent ; absence de breakdown non empêchée par exporter lui-même (validate() devrait garantir BR-CO-18) |
+| cbc:TaxAmount | 1..1 dans chaque TaxTotal ; BT-110 premier total, BT-111 second total | Premier TaxAmount seulement stocké dans importedTotals.taxAmount ; aucune propriété BT-111 | Un seul TaxAmount émis depuis getTotalVatAmount(), toujours en DocumentCurrencyCode BT-5 | BT-111 absent ; aucune conservation / comparaison de TaxAmount comptable |
+| cac:TaxSubtotal | 0..n syntaxiquement dans le premier TaxTotal ; au moins un requis par BR-CO-18 ; aucun dans le second TaxTotal BT-111 | loadDeclaredVatBreakdown() parcourt les TaxSubtotal racine et crée VatBreakdown pour chaque occurrence | Boucle sur getVatBreakdown() et crée un TaxSubtotal par ventilation | Couverture du cas standard ; absence de groupe vide non contrôlée à l'objet ; plusieurs motifs sont conservés dans le modèle actuel |
+| cbc:TaxableAmount | 1..1, Amount, @currencyID obligatoire, BT-116 | Lu ; absent déclenche une anomalie lenient et valeur 0 par défaut ; constructeur VatBreakdown arrondit immédiatement à 2 décimales | Émis à 2 décimales via number_format ; currencyID forcé à BT-5 | Précision excessive source perdue avant le warning (11.14) ; le currencyID source n'est pas conservé / comparé |
+| cbc:TaxAmount dans TaxSubtotal | 1..1, Amount, @currencyID obligatoire, BT-117 | Lu ; absent déclenche anomalie lenient et valeur 0 ; constructeur arrondit à 2 décimales | Émis à 2 décimales ; currencyID forcé à BT-5 | Même perte de précision ; l'attribut source n'est pas validé / préservé |
+| cac:TaxCategory/cbc:ID | 1..1, BT-118, liste UNCL5305 / profil | Lu ; catégorie manquante -> anomalie et TaxSubtotal ignoré | Émis depuis VatBreakdown.category | Code list / contexte pas validés de façon complète ; catégorie B n'est pas modélisée |
+| cac:TaxCategory/cbc:Percent | 0..1, BT-119, Percentage ; présence dépend de la catégorie | Lu avec défaut 0 si absent ; distinction absent vs 0 perdue | Toujours émis avec 2 décimales | Troncature décimale incorrecte ; élément interdit pour catégorie O dans les règles BR-O-05/06/07 ; absence source non préservée |
+| cbc:TaxExemptionReason | 0..1, texte BT-120 | Non lu | Reconstruit depuis le dictionnaire VATEX lorsque BT-121 est présent | Texte original perdu ; BT-120 seul non représentable |
+| cbc:TaxExemptionReasonCode | 0..1, code BT-121 | Lu | Émis si le code est non nul | VATEX n'est validé que sur le setter InvoiceLine, pas sur VatBreakdown / ventilations importées |
+| cac:TaxScheme/cbc:ID | 1..1, valeur VAT pour ce profil | Pas contrôlé par loadDeclaredVatBreakdown() | Valeur constante VAT émise | L'import peut accepter un TaxScheme différent de VAT sans anomalie spécifique ; à ajouter à la vérification syntaxique / normative |
+
+**Remarque sur plusieurs TaxTotal :** l'XPath /ubl:Invoice/cac:TaxTotal/cac:TaxSubtotal peut parcourir plusieurs occurrences, mais la spec réserve le second TaxTotal au montant BT-111 sans TaxSubtotal. Il faut donc gérer séparément les deux montants TaxAmount ; ne pas agréger les TaxSubtotal du premier et du second comme s'il s'agissait du même total. Le modèle actuel ne conserve pas l'association TaxTotal / devise.
+
+#### 11.15.2 LegalMonetaryTotal — BG-22
+
+| Élément | BT | Import lenient | Export | Écart / validation |
+|---|---|---|---|---|
+| cbc:LineExtensionAmount | BT-106 | Lu dans loadDeclaredTotals() ; stocké en importedTotals.lineExtension | Toujours émis via addAmountElement() à 2 décimales | Comparé à la somme des BT-131 par checkImportedTotals() ; BR-DEC-09 à contrôler sur le XML brut |
+| cbc:TaxExclusiveAmount | BT-109 | Lu / stocké | Toujours émis | Comparé au recalcul ; règle de formule BR-CO-13 faite par calculateTotals() mais pas vérifiée par validate() sur la valeur active |
+| cbc:TaxInclusiveAmount | BT-112 | Lu / stocké | Toujours émis | Comparé au recalcul ; validation d'objet arithmétique complète absente |
+| cbc:AllowanceTotalAmount | BT-107 | Non lu explicitement ; le montant recalculé est dérivé de la collection AllowanceCharge | Émis uniquement si getSumOfAllowances() > 0 | Valeur XML déclarée non préservée / non comparée. Une facture tierce peut déclarer une somme différente sans warning ciblé BT-107, même si d'autres totaux sont comparés |
+| cbc:ChargeTotalAmount | BT-108 | Non lu explicitement ; recalculé depuis les AllowanceCharge | Émis uniquement si getSumOfCharges() > 0 | Même problème pour BT-108 |
+| cbc:PrepaidAmount | BT-113 | Lu / stocké dans importedTotals.prepaid et setPrepaidAmount() synchronise l'objet | Émis uniquement si prepaidAmount > 0 | Comparaison indirecte via le calcul payable ; précision BR-DEC-16 à vérifier avant cast |
+| cbc:PayableRoundingAmount | BT-114 | Non lu | Non exporté | Absent du modèle ; non pris en compte dans BT-115 / BR-CO-16 |
+| cbc:PayableAmount | BT-115 | Lu / stocké | Toujours émis | Comparé au payable recalculé ; formule utilisée dans calculateTotals() n'intègre pas BT-114 |
+
+loadDeclaredTotals() n'est appelé qu'en mode lenient. Le strict mode ne compare pas les totaux déclarés : il recalcule depuis les lignes et retourne l'objet (voir aussi section 12.3). L'import lenient ne sauvegarde pas le lexème XML brut ; il convertit les nombres en float. Les valeurs sont donc récupérables numériquement uniquement lorsqu'aucun constructeur intermédiaire ne les arrondit.
+
+#### 11.15.3 Points de contrôle à prévoir pour ces groupes
+
+1. **BR-CO-18** : validate() doit vérifier la présence d'au moins une ventilation BG-23, et non seulement valider celles qui existent.
+2. **BT-6 / BT-111** : modéliser le second total et sa devise distincte, en gardant la première TVA ventilée en BT-5.
+3. **BT-107 / BT-108** : charger les sommes déclarées séparément en mode lenient et les comparer aux sommes recalculées depuis les AllowanceCharge ; le warning ne doit pas être dilué dans l'écart de BT-109.
+4. **BT-114** : ajouter le champ dans le modèle, import/export et formule BT-115 = BT-112 - BT-113 + BT-114.
+5. **currencyID** : ne pas considérer qu'une valeur numérique correcte est suffisante ; vérifier que chaque montant utilise BT-5, ou BT-6 pour BT-111, et signaler les erreurs d'attribut / devise.
+6. **TaxScheme** : valider le code VAT lorsque le profil l'impose.
+7. **TaxCategory Percent** : conserver l'absence de Percent distincte de la valeur zéro pour catégorie O ; ne pas tronquer les pourcentages à deux décimales.
+8. **BT-120 / BT-121** : conserver le texte et le code séparément, et contrôler le code VATEX quelle que soit la voie d'entrée (setter, constructeur ou import).
+9. **Mode lenient** : faire les contrôles de présence, attributs et précision avant normalisation / calcul ; préserver les valeurs XML et ajouter des warnings sans les remplacer.
+
+Tests à ajouter :
+- TaxTotal avec un seul breakdown, plusieurs breakdowns et un TaxTotal absent.
+- Deux TaxTotal avec BT-6 : premier avec TaxSubtotal et BT-110, second sans TaxSubtotal et BT-111 en devise comptable.
+- TaxScheme ID != VAT ; cbc:Percent absent / présent sur O.
+- TaxableAmount / TaxAmount avec currencyID incorrect ou absent.
+- LegalMonetaryTotal avec BT-107 / BT-108 déclarés différents de la somme des AllowanceCharge.
+- BT-114 positif, négatif et zéro ; vérifier la formule de BT-115.
+- Import lenient avec BT-107 / BT-108 / BT-114 manquants, valeurs incohérentes et précision illégale ; le document source doit rester consultable.
+
+
 ## 12. Observations précises sur l'importateur / exportateur
 
 ### 12.1 Répétitions : getXPathValue ne récupère que la première occurrence
@@ -1653,8 +1719,8 @@ Il faut ajouter des tests de round-trip couvrant BaseQuantity différent de 1 et
 | 0 — Cadrage | Effectué | Référentiel 3.0.22-hotfix, tree et périmètre distingués |
 | 1 — Inventaire tree | Inventaire structurel du tree Invoice effectué ; cartographie des éléments racine et groupes principaux ajoutée en sections 10–11 | Compléter les chemins BT leaf-by-leaf et vérifier toutes les conditions / cardinalités dans les pages détaillées |
 | 2 — Modèle PHP | Première passe des classes principales et de la plupart des groupes complexes effectuée ; écarts de structure / cardinalité, TVA, Party, Payment, Item, Price et précision consignés en sections 11.6–11.14 | Terminer le mapping détaillé de TaxSubtotal, LegalMonetaryTotal, documents / références et attributs currencyID, unitCode, schemeID, mimeCode |
-| 3 — Import XML | Première passe root + groupes Party / Payment / InvoiceLine / Tax ; pertes de valeurs par défaut, multi-occurrences et BT-120 / BT-121 documentées | Compléter LegalMonetaryTotal, Documents, tax attributes, précision pré-cast et test strict / lenient sur champs inconnus |
-| 4 — Export XML | Première passe root + groupes Party / Payment / InvoiceLine / Tax / Totaux effectuée ; Percent catégorie O et précision des types numériques vérifiés | Compléter ordre UBL, documents externes, attributs et tous les éléments enfants de chaque groupe |
+| 3 — Import XML | Première passe root + groupes Party / Payment / InvoiceLine / Tax / LegalMonetaryTotal effectuée ; chargement lenient, valeurs non préservées et champs ignorés détaillés en 11.15 | Compléter Documents et attributs ; précision pré-cast et tests strict / lenient sur champs inconnus |
+| 4 — Export XML | Première passe root + groupes Party / Payment / InvoiceLine / Tax / LegalMonetaryTotal effectuée ; champs absents et devise du TaxTotal détaillés en 11.15 | Compléter ordre UBL, documents externes, attributs et tous les éléments enfants de chaque groupe |
 | 5 — Validation des valeurs | Matrices des listes (11.13) et de la précision numérique (11.14) ajoutées ; écarts identifiés sur devises, UNCL 1001/4461, EAS, unités, MIME, VATEX et décimales | Effectuer les diffs exhaustifs des artefacts versionnés ; compléter ISO3166, ICD, motifs, codes de classification et checksums |
 | 6 — Règles EN 16931 / Peppol / UBL.BE | Matrices des règles de calcul, périodes, AllowanceCharge, Seller, catégories TVA et BR-DEC ajoutées en 11.11–11.14 | Compléter les règles restantes (listes, contexte, pays, décimales) et vérifier chaque identifiant / assertion avec le Schematron officiel 3.0.22 |
 | 7 — XSD / Schematron / PHP | Première vérification du dépôt effectuée : pas de validateur XSD/Schematron actif confirmé ; seuls validate() PHP et des tests XPath sont présents | Décider de l'architecture et du référentiel d'artefacts ; éventuellement vérifier l'historique Git |
@@ -1675,7 +1741,7 @@ Il faut ajouter des tests de round-trip couvrant BaseQuantity différent de 1 et
 
 La prochaine session doit poursuivre l'audit documentaire sans modifier le code. Les sections 10 et 11.6–11.14 contiennent l'inventaire du tree, les matrices d'import/export, les groupes complexes, les règles principales, les code lists et les décimales. La couverture n'est pas encore exhaustive. Priorités :
 
-1. Terminer le mapping leaf-by-leaf en partant de la section 10, notamment pour TaxTotal / TaxSubtotal, LegalMonetaryTotal, AdditionalDocumentReference et leurs attributs ; ajouter pour chaque champ BT exact, propriété PHP, méthode d'import, méthode d'export, validation et tests.
+1. Terminer le mapping leaf-by-leaf en partant de la section 10 : TaxTotal / TaxSubtotal / LegalMonetaryTotal sont détaillés en 11.15 ; poursuivre AdditionalDocumentReference et les autres groupes avec les mêmes colonnes BT, propriété PHP, import, export, validation et tests.
 2. Confirmer les observations des sections 11.6–11.14 par références de code et tests existants ; vérifier en particulier les mappings des règles BR-DEC, les chemins d'import de tous les attributs numériques et les éléments UBL qui sont connus mais non conservés.
 3. Compléter les matrices d'import/export des groupes restants et vérifier les écarts de cardinalité : BillingReference, PaymentMeans, TaxTotal / BT-6 / BT-111, PartyIdentification, PartyTaxScheme, CommodityClassification, AdditionalItemProperty et AdditionalDocumentReference.
 4. Après le mapping détaillé, construire une checklist de validations de référence, en distinguant règles couvertes par PHP, règles couvertes seulement par Schematron (actuellement absent du dépôt), validations partielles et absences. Ne pas implémenter les corrections tant que l'audit et la revue des impacts sur le mode lenient ne sont pas terminés.
