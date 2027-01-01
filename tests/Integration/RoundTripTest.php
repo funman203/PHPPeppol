@@ -363,6 +363,42 @@ class RoundTripTest extends TestCase
         $this->assertSame('GKCCBEBB', $pi->getBic());
     }
 
+    public function testRoundTripMultiplePaymentMeansKeepTheirFieldsGrouped(): void
+    {
+        $original = $this->buildInvoiceBase();
+        // Le premier bloc n'a pas de compte bancaire ; le second en possède un.
+        // Un import par XPath globaux aurait mélangé le code/référence du premier
+        // bloc avec l'IBAN/BIC du second.
+        $original->addPaymentInfo(new PaymentInfo('48', null, null, 'REF-CARD'));
+        $original->addPaymentInfo(new PaymentInfo('30', 'BE71096123456769', 'GKCCBEBB', 'REF-BANK'));
+
+        $xml = (new XmlExporter($original))->toUbl21();
+        $dom = new \DOMDocument();
+        $this->assertTrue($dom->loadXML($xml));
+        $xpath = new \DOMXPath($dom);
+        $xpath->registerNamespace('ubl', 'urn:oasis:names:specification:ubl:schema:xsd:Invoice-2');
+        $xpath->registerNamespace('cac', 'urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2');
+        $xpath->registerNamespace('cbc', 'urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2');
+
+        $means = $xpath->query('/ubl:Invoice/cac:PaymentMeans');
+        $this->assertCount(2, $means);
+        $this->assertSame('48', $xpath->query('cbc:PaymentMeansCode', $means->item(0))->item(0)?->textContent);
+        $this->assertSame('REF-CARD', $xpath->query('cbc:PaymentID', $means->item(0))->item(0)?->textContent);
+        $this->assertSame(0, $xpath->query('cac:PayeeFinancialAccount', $means->item(0))->length);
+        $this->assertSame('30', $xpath->query('cbc:PaymentMeansCode', $means->item(1))->item(0)?->textContent);
+        $this->assertSame('REF-BANK', $xpath->query('cbc:PaymentID', $means->item(1))->item(0)?->textContent);
+        $this->assertSame('BE71096123456769', $xpath->query('cac:PayeeFinancialAccount/cbc:ID', $means->item(1))->item(0)?->textContent);
+
+        $imported = \PeppolInvoice::fromXml($xml, strict: true);
+        $this->assertCount(2, $imported->getPaymentInfos());
+        $this->assertSame('48', $imported->getPaymentInfos()[0]->getPaymentMeansCode());
+        $this->assertSame('REF-CARD', $imported->getPaymentInfos()[0]->getPaymentReference());
+        $this->assertNull($imported->getPaymentInfos()[0]->getIban());
+        $this->assertSame('30', $imported->getPaymentInfos()[1]->getPaymentMeansCode());
+        $this->assertSame('REF-BANK', $imported->getPaymentInfos()[1]->getPaymentReference());
+        $this->assertSame('BE71096123456769', $imported->getPaymentInfos()[1]->getIban());
+    }
+
     public function testRoundTripPaymentTermsWithoutPaymentMeans(): void
     {
         $original = $this->buildInvoiceBase();

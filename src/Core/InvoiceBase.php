@@ -190,9 +190,9 @@ abstract class InvoiceBase implements \JsonSerializable
     // =========================================================================
 
     /**
-     * @var PaymentInfo|null Informations de paiement (BG-16, BG-17)
+     * @var array<PaymentInfo> Informations de paiement (BG-16, BG-17)
      */
-    protected ?PaymentInfo $paymentInfo = null;
+    protected array $paymentInfos = [];
 
     /**
      * @var string|null Conditions de paiement (BT-20)
@@ -766,7 +766,32 @@ abstract class InvoiceBase implements \JsonSerializable
      */
     public function setPaymentInfo(PaymentInfo $paymentInfo): self
     {
-        $this->paymentInfo = $paymentInfo;
+        $this->paymentInfos = [$paymentInfo];
+        return $this;
+    }
+
+    /**
+     * Ajoute un bloc PaymentMeans sans écraser les autres (BG-16, BG-17).
+     */
+    public function addPaymentInfo(PaymentInfo $paymentInfo): self
+    {
+        $this->paymentInfos[] = $paymentInfo;
+        return $this;
+    }
+
+    /**
+     * Remplace l'ensemble des blocs PaymentMeans.
+     *
+     * @param array<mixed> $paymentInfos
+     */
+    public function setPaymentInfos(array $paymentInfos): self
+    {
+        foreach ($paymentInfos as $paymentInfo) {
+            if (!$paymentInfo instanceof PaymentInfo) {
+                throw new \InvalidArgumentException('Chaque élément doit être une instance de PaymentInfo.');
+            }
+        }
+        $this->paymentInfos = array_values($paymentInfos);
         return $this;
     }
 
@@ -784,8 +809,8 @@ abstract class InvoiceBase implements \JsonSerializable
         $this->paymentTerms = $paymentTerms;
 
         // Propagation dans PaymentInfo si elle existe déjà
-        if ($this->paymentInfo !== null) {
-            $this->paymentInfo->setPaymentTerms($paymentTerms);
+        foreach ($this->paymentInfos as $paymentInfo) {
+            $paymentInfo->setPaymentTerms($paymentTerms);
         }
 
         return $this;
@@ -1280,13 +1305,13 @@ abstract class InvoiceBase implements \JsonSerializable
             $errors[] = "BR-CO-13: Les totaux de la facture n'ont pas été calculés";
         }
 
-        // Validation des informations de paiement
-        if ($this->paymentInfo !== null) {
-            $paymentErrors = $this->paymentInfo->validate();
+        // Validation de chaque bloc d'informations de paiement.
+        foreach ($this->paymentInfos as $index => $paymentInfo) {
+            $paymentErrors = $paymentInfo->validate();
             if (!empty($paymentErrors)) {
                 $errors = array_merge(
                     $errors,
-                    array_map(fn($e) => "Paiement: $e", $paymentErrors)
+                    array_map(fn($e) => "Paiement " . ($index + 1) . ": $e", $paymentErrors)
                 );
             }
         }
@@ -1385,7 +1410,8 @@ abstract class InvoiceBase implements \JsonSerializable
                 'payableAmount' => $this->payableAmount,
             ],
             'vatBreakdown' => array_map(fn($vat) => $vat->toArray(), array_values($this->vatBreakdown)),
-            'payment' => $this->paymentInfo?->toArray(),
+            'payment' => $this->getPaymentInfo()?->toArray(),
+            'payments' => array_map(fn($payment) => $payment->toArray(), $this->paymentInfos),
             'paymentTerms' => $this->paymentTerms,
             // Métadonnées uniquement — pas le contenu binaire
             'attachedDocuments' => array_map(fn($doc) => [
@@ -1628,7 +1654,17 @@ abstract class InvoiceBase implements \JsonSerializable
      */
     public function getPaymentInfo(): ?PaymentInfo
     {
-        return $this->paymentInfo;
+        return $this->paymentInfos[0] ?? null;
+    }
+
+    /**
+     * Retourne tous les blocs PaymentMeans (BG-16, BG-17).
+     *
+     * @return array<PaymentInfo>
+     */
+    public function getPaymentInfos(): array
+    {
+        return $this->paymentInfos;
     }
 
     /**
