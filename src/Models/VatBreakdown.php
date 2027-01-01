@@ -40,6 +40,11 @@ class VatBreakdown
      */
     private ?string $exemptionReason;
 
+    /**
+     * @var string|null Texte du motif d'exonération (BT-120)
+     */
+    private ?string $exemptionReasonText;
+
     public function setTaxAmount(float $amount): void
     {
         $this->taxAmount = $amount;
@@ -52,20 +57,23 @@ class VatBreakdown
      * @param float $rate Taux de TVA en %
      * @param float $taxableAmount Montant taxable
      * @param float $taxAmount Montant de TVA
-     * @param string|null $exemptionReason Raison d'exonération si applicable
+     * @param string|null $exemptionReason Raison d'exonération codifiée (BT-121)
+     * @param string|null $exemptionReasonText Texte du motif d'exonération (BT-120)
      */
     public function __construct(
         string $category,
         float $rate,
         float $taxableAmount,
         float $taxAmount,
-        ?string $exemptionReason = null
+        ?string $exemptionReason = null,
+        ?string $exemptionReasonText = null
     ) {
         $this->category = $category;
         $this->rate = $rate;
         $this->taxableAmount = round($taxableAmount, 2);
         $this->taxAmount = round($taxAmount, 2);
         $this->exemptionReason = $exemptionReason;
+        $this->exemptionReasonText = $exemptionReasonText;
     }
 
     /**
@@ -144,7 +152,8 @@ class VatBreakdown
             'rate' => $this->rate,
             'taxableAmount' => $this->taxableAmount,
             'taxAmount' => $this->taxAmount,
-            'exemptionReason' => $this->exemptionReason
+            'exemptionReason' => $this->exemptionReason,
+            'exemptionReasonText' => $this->exemptionReasonText
         ];
     }
 
@@ -174,5 +183,15 @@ class VatBreakdown
     public function setExemptionReason(?string $exemptionReason): void
     {
         $this->exemptionReason = $exemptionReason;
+    }
+
+    public function getExemptionReasonText(): ?string
+    {
+        return $this->exemptionReasonText;
+    }
+
+    public function setExemptionReasonText(?string $exemptionReasonText): void
+    {
+        $this->exemptionReasonText = $exemptionReasonText;
     }
 }
