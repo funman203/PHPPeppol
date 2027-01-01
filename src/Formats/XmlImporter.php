@@ -390,32 +390,36 @@ class XmlImporter
     private static function loadSeller(InvoiceBase $invoice, \DOMXPath $xpath, bool $strict, array &$anomalies): void
     {
         $basePath = '//cac:AccountingSupplierParty/cac:Party';
-
         $name = self::getXPathValue($xpath, "{$basePath}/cac:PartyLegalEntity/cbc:RegistrationName");
-        $vatId = self::getXPathValue($xpath, "{$basePath}/cac:PartyTaxScheme/cbc:CompanyID");
-
-        if (!$name || !$vatId) {
-            return; // Données minimales manquantes
+        if ($name === null || $name === '') {
+            if ($strict) {
+                throw new \InvalidArgumentException('Nom du vendeur obligatoire (BT-27)');
+            }
+            $anomalies[] = 'Vendeur : nom obligatoire (BT-27) absent ; partie non représentable par le modèle actuel';
+            return;
         }
 
-        // Adresse postale
         $addressPath = "{$basePath}/cac:PostalAddress";
         $streetName = self::getXPathValue($xpath, "{$addressPath}/cbc:StreetName", '');
         $cityName = self::getXPathValue($xpath, "{$addressPath}/cbc:CityName", '');
         $postalZone = self::getXPathValue($xpath, "{$addressPath}/cbc:PostalZone", '');
         $countryCode = self::getXPathValue($xpath, "{$addressPath}/cac:Country/cbc:IdentificationCode", '');
-
-        if (!$streetName || !$cityName || !$postalZone || !$countryCode) {
-            return; // Adresse minimale manquante
-        }
-
         $address = new Address($streetName, $cityName, $postalZone, $countryCode);
 
-        // Autres données vendeur
+        $addressErrors = $address->validate();
+        if ($addressErrors !== []) {
+            if ($strict) {
+                throw new \InvalidArgumentException('Vendeur : ' . implode(', ', $addressErrors));
+            }
+            foreach ($addressErrors as $error) {
+                $anomalies[] = 'Vendeur : adresse postale — ' . $error;
+            }
+        }
+
+        $vatId = self::getXPathValue($xpath, "{$basePath}/cac:PartyTaxScheme/cbc:CompanyID");
         $companyId = self::getXPathValue($xpath, "{$basePath}/cac:PartyLegalEntity/cbc:CompanyID");
         $email = self::getXPathValue($xpath, "{$basePath}/cac:Contact/cbc:ElectronicMail");
 
-        // Adresse électronique (BT-34)
         $electronicAddress = null;
         $endpointId = self::getXPathValue($xpath, "{$basePath}/cbc:EndpointID");
         if ($endpointId) {
@@ -427,8 +431,12 @@ class XmlImporter
                 if ($strict) {
                     throw $e;
                 }
-                $anomalies[] = sprintf('Adresse électronique invalide ignorée — %s', $e->getMessage());
+                $anomalies[] = sprintf('Adresse électronique vendeur invalide ignorée — %s', $e->getMessage());
             }
+        } elseif ($strict) {
+            throw new \InvalidArgumentException('Adresse électronique du vendeur obligatoire (BT-34)');
+        } else {
+            $anomalies[] = 'Vendeur : adresse électronique obligatoire (BT-34) absente';
         }
 
         try {
@@ -437,94 +445,19 @@ class XmlImporter
             if ($strict) {
                 throw $e;
             }
-            $anomalies[] = sprintf('Vendeur : donnée invalide chargée sans validation — %s', $e->getMessage());
-            $seller = new Party($name, $address, $vatId, $companyId, null, $electronicAddress);
+            $anomalies[] = sprintf('Vendeur : donnée invalide — %s', $e->getMessage());
+            $seller = new Party($name, $address, null, $companyId, null, $electronicAddress);
         }
 
         $companyLegalForm = self::getXPathValue($xpath, "{$basePath}/cac:PartyLegalEntity/cbc:CompanyLegalForm");
         if ($companyLegalForm) {
-            try {
-                $seller->setCompanyLegalForm($companyLegalForm);
-            } catch (\InvalidArgumentException $e) {
-                if ($strict) {
-                    throw $e;
-                }
-                $anomalies[] = sprintf('Vendeur : forme juridique invalide ignorée — %s', $e->getMessage());
-            }
+            $seller->setCompanyLegalForm($companyLegalForm);
         }
         $invoice->setSeller($seller);
     }
 
     // =========================================================================
-    // Acheteur (BG-7)
-    // =========================================================================
-
-    /**
-     * Charge les données de l'acheteur / client (BG-7)
-     *
-     * Données chargées : nom (RegistrationName), adresse postale,
-     * TVA (CompanyID dans PartyTaxScheme), identifiant légal (CompanyID BT-47),
-     * email de contact, et adresse électronique (EndpointID avec schemeID).
-     *
-     * @param InvoiceBase $invoice
-     * @param \DOMXPath   $xpath
-     * @param array<string> $anomalies
-     */
-    private static function loadBuyer(InvoiceBase $invoice, \DOMXPath $xpath, bool $strict, array &$anomalies): void
-    {
-        $basePath = '//cac:AccountingCustomerParty/cac:Party';
-
-        $name = self::getXPathValue($xpath, "{$basePath}/cac:PartyLegalEntity/cbc:RegistrationName");
-        if (!$name) {
-            return;
-        }
-
-        // Adresse postale
-        $addressPath = "{$basePath}/cac:PostalAddress";
-        $streetName = self::getXPathValue($xpath, "{$addressPath}/cbc:StreetName", '');
-        $cityName = self::getXPathValue($xpath, "{$addressPath}/cbc:CityName", '');
-        $postalZone = self::getXPathValue($xpath, "{$addressPath}/cbc:PostalZone", '');
-        $countryCode = self::getXPathValue($xpath, "{$addressPath}/cac:Country/cbc:IdentificationCode", '');
-
-        if (!$streetName || !$cityName || !$postalZone || !$countryCode) {
-            return;
-        }
-
-        $address = new Address($streetName, $cityName, $postalZone, $countryCode);
-
-        $vatId = self::getXPathValue($xpath, "{$basePath}/cac:PartyTaxScheme/cbc:CompanyID");
-        $companyId = self::getXPathValue($xpath, "{$basePath}/cac:PartyLegalEntity/cbc:CompanyID"); // BT-47
-        $email = self::getXPathValue($xpath, "{$basePath}/cac:Contact/cbc:ElectronicMail");
-
-        // Adresse électronique (BT-49)
-        $electronicAddress = null;
-        $endpointId = self::getXPathValue($xpath, "{$basePath}/cbc:EndpointID");
-        if ($endpointId) {
-            $endpointNode = self::queryNodes($xpath, "{$basePath}/cbc:EndpointID")->item(0);
-            $schemeId = ($endpointNode instanceof \DOMElement) ? ($endpointNode->getAttribute('schemeID') ?: '9925') : '9925';
-            try {
-                $electronicAddress = new ElectronicAddress($schemeId, $endpointId);
-            } catch (\Exception $e) {
-                if ($strict) {
-                    throw $e;
-                }
-                $anomalies[] = sprintf('Adresse électronique invalide ignorée — %s', $e->getMessage());
-            }
-        }
-
-        try {
-            $buyer = new Party($name, $address, $vatId, $companyId, $email, $electronicAddress);
-        } catch (\InvalidArgumentException $e) {
-            if ($strict) {
-                throw $e;
-            }
-            $anomalies[] = sprintf('Acheteur : donnée invalide chargée sans validation — %s', $e->getMessage());
-            $buyer = new Party($name, $address, $vatId, $companyId, null, $electronicAddress);
-        }
-        $invoice->setBuyer($buyer);
-    }
-
-    // =========================================================================
+    // Documents joints (BG-24)    // =========================================================================
     // Documents joints (BG-24)
     // =========================================================================
 
