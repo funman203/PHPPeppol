@@ -9,6 +9,8 @@ use Peppol\Tests\InvoiceTestHelpers;
 use Peppol\Models\InvoiceLine;
 use Peppol\Models\AllowanceCharge;
 use Peppol\Models\PaymentInfo;
+use Peppol\Models\ExternalDocumentReference;
+use Peppol\Formats\InvoiceHtmlRenderer;
 use Peppol\Formats\XmlExporter;
 
 /**
@@ -740,5 +742,31 @@ class RoundTripTest extends TestCase
         $imported = \PeppolInvoice::fromXml($xml, strict: false);
         $this->assertInstanceOf(\PeppolInvoice::class, $imported);
         return $imported;
+    }
+
+    public function testRoundTripExternalDocumentReferenceAndHtmlLink(): void
+    {
+        $uri = 'https://example.be/documents/justificatif.pdf?ref=123&lang=fr';
+        $invoice = $this->buildInvoiceBase();
+        $invoice->addExternalDocumentReference(
+            new ExternalDocumentReference($uri, 'JUSTIF-123', 'Justificatif de livraison', 'Supporting document')
+        );
+
+        $xml = (new XmlExporter($invoice))->toUbl21();
+        $this->assertStringContainsString('cac:ExternalReference', $xml);
+        $this->assertStringContainsString('cbc:URI', $xml);
+
+        $imported = $this->roundTrip($invoice);
+        $references = $imported->getExternalDocumentReferences();
+
+        $this->assertCount(1, $references);
+        $this->assertSame($uri, $references[0]->getUri());
+        $this->assertSame('JUSTIF-123', $references[0]->getId());
+        $this->assertSame('Justificatif de livraison', $references[0]->getDescription());
+        $this->assertSame('Supporting document', $references[0]->getDocumentType());
+
+        $html = (new InvoiceHtmlRenderer())->render($imported);
+        $this->assertStringContainsString('href="https://example.be/documents/justificatif.pdf?ref=123&amp;lang=fr"', $html);
+        $this->assertStringContainsString('target="_blank" rel="noopener noreferrer"', $html);
     }
 }
