@@ -13,6 +13,7 @@ use Peppol\Models\InvoiceLine;
 use Peppol\Models\PaymentInfo;
 use Peppol\Models\AttachedDocument;
 use Peppol\Models\AllowanceCharge;
+use Peppol\Models\VatBreakdown;
 use Peppol\Exceptions\ImportWarningException;
 
 /**
@@ -134,6 +135,7 @@ class XmlImporter
         } else {
             // Mode lenient : charge les totaux déclarés pour comparaison
             self::loadDeclaredTotals($invoice, $xpath);
+            self::loadDeclaredVatBreakdown($invoice, $xpath, $anomalies);
 
             if (!empty($invoice->getInvoiceLines())) {
                 $invoice->calculateTotals();
@@ -1056,6 +1058,68 @@ class XmlImporter
         $invoice->setPrepaidAmount($prepaid);
     }
 
+
+    /**
+     * Lit les ventilations TVA déclarées dans les TaxSubtotal du XML source.
+     *
+     * Elles sont conservées séparément des ventilations recalculées afin de
+     * pouvoir les comparer, puis les restaurer en mode lenient si nécessaire.
+     *
+     * @param InvoiceBase $invoice
+     * @param \DOMXPath $xpath
+     * @param array<string> $anomalies
+     */
+    private static function loadDeclaredVatBreakdown(
+        InvoiceBase $invoice,
+        \DOMXPath $xpath,
+        array &$anomalies
+    ): void {
+        $breakdown = [];
+        $taxSubtotals = $xpath->query('/ubl:Invoice/cac:TaxTotal/cac:TaxSubtotal');
+
+        foreach ($taxSubtotals as $taxSubtotal) {
+            $category = self::getXPathValue($xpath, 'cac:TaxCategory/cbc:ID', null, $taxSubtotal);
+            if ($category === null) {
+                $anomalies[] = 'Ventilation TVA ignorée : catégorie TVA absente dans TaxSubtotal.';
+                continue;
+            }
+
+            $rate = (float) self::getXPathValue(
+                $xpath,
+                'cac:TaxCategory/cbc:Percent',
+                '0',
+                $taxSubtotal
+            );
+            $taxableAmount = (float) self::getXPathValue(
+                $xpath,
+                'cbc:TaxableAmount',
+                '0',
+                $taxSubtotal
+            );
+            $taxAmount = (float) self::getXPathValue(
+                $xpath,
+                'cbc:TaxAmount',
+                '0',
+                $taxSubtotal
+            );
+            $exemptionReason = self::getXPathValue(
+                $xpath,
+                'cac:TaxCategory/cbc:TaxExemptionReasonCode',
+                null,
+                $taxSubtotal
+            );
+
+            $breakdown[] = new VatBreakdown(
+                $category,
+                $rate,
+                $taxableAmount,
+                $taxAmount,
+                $exemptionReason
+            );
+        }
+
+        $invoice->setImportedVatBreakdown($breakdown);
+    }
 
     // =========================================================================
     // Helper XPath
