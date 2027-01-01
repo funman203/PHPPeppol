@@ -75,7 +75,7 @@ catch (\Peppol\Exceptions\ImportWarningException $e) {
 
 - VAT number: BE + 10 digits, validated by modulo 97; same modulo applies to structured payment references `+++123/4567/89012+++`
 - E-address schemes: `0106` (KBO/BCE), `9925` (VAT)
-- Intracommunity supply: VAT category `K` + `setVatExemptionReason('VATEX-EU-IC')`
+- Intracommunity supply: VAT category `K` + line-level `vatExemptionReason: 'VATEX-EU-IC'`
 - UBL.BE requires ≥2 attached documents (UBL-BE-01)
 
 ### Test layout

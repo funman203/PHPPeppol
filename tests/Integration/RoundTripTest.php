@@ -285,6 +285,24 @@ class RoundTripTest extends TestCase
         $this->assertSame('GKCCBEBB', $pi->getBic());
     }
 
+    public function testRoundTripMotifExonerationLigne(): void
+    {
+        $original = new \PeppolInvoice('INV-EXEMPT-001', '2025-03-15');
+        $original->setDueDate('2025-04-15');
+        $original->setSeller($this->makeParty('Vendeur SA', 'BE0123456789'));
+        $original->setBuyer($this->makeParty('Acheteur SPRL', 'BE0987654321'));
+        $original->addLine(
+            id: '1', name: 'Livraison intracommunautaire', quantity: 1.0,
+            unitCode: 'C62', unitPrice: 100.00, vatCategory: 'K', vatRate: 0.0,
+            vatExemptionReason: 'VATEX-EU-IC'
+        );
+        $original->calculateTotals();
+
+        $imported = $this->roundTrip($original);
+        $this->assertSame('VATEX-EU-IC', $imported->getInvoiceLines()[0]->getVatExemptionReason());
+        $this->assertSame('VATEX-EU-IC', array_values($imported->getVatBreakdown())[0]->getExemptionReason());
+    }
+
     // =========================================================================
     // Helpers
     // =========================================================================

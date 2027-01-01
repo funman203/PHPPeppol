@@ -867,13 +867,14 @@ abstract class InvoiceBase implements \JsonSerializable
         foreach ($this->invoiceLines as $line) {
             $this->sumOfLineNetAmounts += $line->getLineAmount();
 
-            $vatKey = $line->getVatCategory() . '_' . $line->getVatRate();
+            $vatKey = $line->getVatCategory() . '_' . $line->getVatRate() . '_' . ($line->getVatExemptionReason() ?? '');
             if (!isset($this->vatBreakdown[$vatKey])) {
                 $this->vatBreakdown[$vatKey] = new VatBreakdown(
                     $line->getVatCategory(),
                     $line->getVatRate(),
                     0.0,
-                    0.0
+                    0.0,
+                    $line->getVatExemptionReason()
                 );
             }
             // On n'additionne QUE la base ici — la TVA sera calculée après agrégation
@@ -882,8 +883,37 @@ abstract class InvoiceBase implements \JsonSerializable
 
         // ---- AllowanceCharge au niveau document ------------------------------
         foreach ($this->allowanceCharges as $ac) {
-            $vatKey = $ac->getVatCategory() . '_' . $ac->getVatRate();
-            if (!isset($this->vatBreakdown[$vatKey])) {
+            $matchingKeys = [];
+            foreach ($this->vatBreakdown as $key => $vat) {
+                if ($vat->getCategory() === $ac->getVatCategory()
+                    && $vat->getRate() === $ac->getVatRate()) {
+                    $matchingKeys[] = $key;
+                }
+            }
+
+            if (count($matchingKeys) > 1) {
+                throw new \InvalidArgumentException(
+                    sprintf(
+                        'AllowanceCharge document ambiguë pour la catégorie TVA %s à %.2f%% : plusieurs motifs d\'exonération sont présents. Associez la remise/majoration à une ligne.',
+                        $ac->getVatCategory(),
+                        $ac->getVatRate()
+                    )
+                );
+            }
+
+            if (count($matchingKeys) === 1) {
+                $vatKey = $matchingKeys[0];
+            } else {
+                if (in_array($ac->getVatCategory(), ['E', 'AE', 'K', 'G', 'O'], true)) {
+                    throw new \InvalidArgumentException(
+                        sprintf(
+                            'Impossible d\'associer l\'AllowanceCharge document à un motif d\'exonération pour la catégorie %s. Définissez-la au niveau d\'une ligne.',
+                            $ac->getVatCategory()
+                        )
+                    );
+                }
+
+                $vatKey = $ac->getVatCategory() . '_' . $ac->getVatRate() . '_';
                 $this->vatBreakdown[$vatKey] = new VatBreakdown(
                     $ac->getVatCategory(),
                     $ac->getVatRate(),
@@ -891,6 +921,7 @@ abstract class InvoiceBase implements \JsonSerializable
                     0.0
                 );
             }
+
             if ($ac->isAllowance()) {
                 $this->sumOfAllowances += $ac->getAmount();
                 $this->vatBreakdown[$vatKey]->addAmount(-$ac->getAmount(), 0.0);

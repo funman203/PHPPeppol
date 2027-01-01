@@ -721,6 +721,21 @@ class XmlImporter
         bool $strict,
         array &$anomalies
     ): void {
+        // BT-121 est porté par le TaxSubtotal (BG-23), pas par la ligne Peppol.
+        // On ne peut l'affecter aux lignes que si une seule raison existe
+        // pour le couple catégorie/taux concerné.
+        $exemptionReasonsByTax = [];
+        $taxSubtotals = $xpath->query('//cac:TaxTotal/cac:TaxSubtotal');
+        foreach ($taxSubtotals as $taxSubtotal) {
+            $category = self::getXPathValue($xpath, 'cac:TaxCategory/cbc:ID', null, $taxSubtotal);
+            $rate = self::getXPathValue($xpath, 'cac:TaxCategory/cbc:Percent', '0', $taxSubtotal);
+            $reason = self::getXPathValue($xpath, 'cac:TaxCategory/cbc:TaxExemptionReasonCode', null, $taxSubtotal);
+            if ($category !== null && $reason !== null && $reason !== '') {
+                $key = $category . '_' . (float) $rate;
+                $exemptionReasonsByTax[$key][] = $reason;
+            }
+        }
+
         $lines = $xpath->query('//cac:InvoiceLine');
 
         foreach ($lines as $lineNode) {
@@ -747,6 +762,24 @@ class XmlImporter
             $vatCategory = self::getXPathValue($xpath, 'cac:Item/cac:ClassifiedTaxCategory/cbc:ID', 'S', $lineNode);
             $vatRate = (float) self::getXPathValue($xpath, 'cac:Item/cac:ClassifiedTaxCategory/cbc:Percent', '0', $lineNode);
             $description = self::getXPathValue($xpath, 'cac:Item/cbc:Description', null, $lineNode);
+            $vatExemptionReason = null;
+            $taxKey = $vatCategory . '_' . $vatRate;
+            $matchingReasons = array_values(array_unique($exemptionReasonsByTax[$taxKey] ?? []));
+            if (count($matchingReasons) === 1) {
+                $vatExemptionReason = $matchingReasons[0];
+            } elseif (count($matchingReasons) > 1) {
+                $message = sprintf(
+                    'Ligne %s : plusieurs motifs d\'exonération sont présents pour la catégorie %s à %.2f%% ; le XML Peppol ne permet pas de les rattacher individuellement aux lignes.',
+                    $lineId,
+                    $vatCategory,
+                    $vatRate
+                );
+                if ($strict) {
+                    throw new \InvalidArgumentException($message);
+                }
+                $anomalies[] = $message;
+            }
+
 
             // Création de la ligne
             $line = null;
@@ -761,6 +794,9 @@ class XmlImporter
                     $vatRate,
                     $description
                 );
+                if ($vatExemptionReason !== null) {
+                    $line->setVatExemptionReason($vatExemptionReason);
+                }
             } catch (\InvalidArgumentException $e) {
                 if ($strict) {
                     throw $e;
@@ -777,6 +813,9 @@ class XmlImporter
                         $vatRate,
                         $description
                     );
+                    if ($vatExemptionReason !== null) {
+                        $line->setVatExemptionReason($vatExemptionReason);
+                    }
                     $ref = new \ReflectionProperty(InvoiceLine::class, 'unitCode');
                     $ref->setAccessible(true);
                     $ref->setValue($line, $unitCode);
