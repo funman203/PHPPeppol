@@ -549,38 +549,40 @@ class XmlExporter
 
     private function addPaymentMeans(\DOMDocument $xml, \DOMElement $invoice): void
     {
-        $paymentInfo = $this->invoice->getPaymentInfo();
-        if (!$paymentInfo || !$paymentInfo->getIban()) {
-            return;
-        }
-
-        $paymentMeans = $xml->createElementNS(
-            'urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2',
-            'cac:PaymentMeans'
-        );
-        $this->addElement($xml, $paymentMeans, 'cbc:PaymentMeansCode', $paymentInfo->getPaymentMeansCode());
-
-        if ($paymentInfo->getPaymentReference()) {
-            $this->addElement($xml, $paymentMeans, 'cbc:PaymentID', $paymentInfo->getPaymentReference());
-        }
-
-        $payeeFinancialAccount = $xml->createElementNS(
-            'urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2',
-            'cac:PayeeFinancialAccount'
-        );
-        $this->addElement($xml, $payeeFinancialAccount, 'cbc:ID', $paymentInfo->getIban());
-
-        if ($paymentInfo->getBic()) {
-            $financialInstitution = $xml->createElementNS(
+        foreach ($this->invoice->getPaymentInfos() as $paymentInfo) {
+            $paymentMeans = $xml->createElementNS(
                 'urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2',
-                'cac:FinancialInstitutionBranch'
+                'cac:PaymentMeans'
             );
-            $this->addElement($xml, $financialInstitution, 'cbc:ID', $paymentInfo->getBic());
-            $payeeFinancialAccount->appendChild($financialInstitution);
-        }
+            $this->addElement($xml, $paymentMeans, 'cbc:PaymentMeansCode', $paymentInfo->getPaymentMeansCode());
 
-        $paymentMeans->appendChild($payeeFinancialAccount);
-        $invoice->appendChild($paymentMeans);
+            if ($paymentInfo->getPaymentReference()) {
+                $this->addElement($xml, $paymentMeans, 'cbc:PaymentID', $paymentInfo->getPaymentReference());
+            }
+
+            // PayeeFinancialAccount est facultatif : ne pas supprimer un moyen
+            // de paiement uniquement parce qu'il ne comporte pas d'IBAN.
+            if ($paymentInfo->getIban() !== null) {
+                $payeeFinancialAccount = $xml->createElementNS(
+                    'urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2',
+                    'cac:PayeeFinancialAccount'
+                );
+                $this->addElement($xml, $payeeFinancialAccount, 'cbc:ID', $paymentInfo->getIban());
+
+                if ($paymentInfo->getBic()) {
+                    $financialInstitution = $xml->createElementNS(
+                        'urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2',
+                        'cac:FinancialInstitutionBranch'
+                    );
+                    $this->addElement($xml, $financialInstitution, 'cbc:ID', $paymentInfo->getBic());
+                    $payeeFinancialAccount->appendChild($financialInstitution);
+                }
+
+                $paymentMeans->appendChild($payeeFinancialAccount);
+            }
+
+            $invoice->appendChild($paymentMeans);
+        }
     }
 
     private function addPaymentTerms(\DOMDocument $xml, \DOMElement $invoice): void
