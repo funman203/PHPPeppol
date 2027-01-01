@@ -13,6 +13,7 @@ use Peppol\Models\InvoiceLine;
 use Peppol\Models\PaymentInfo;
 use Peppol\Models\AttachedDocument;
 use Peppol\Models\AllowanceCharge;
+use Peppol\Models\VatBreakdown;
 use Peppol\Exceptions\ImportWarningException;
 
 /**
@@ -29,7 +30,8 @@ use Peppol\Exceptions\ImportWarningException;
  *
  *   Mode lenient (strict=false) :
  *     - Les données invalides sont chargées telles quelles avec un avertissement
- *     - Les totaux déclarés dans LegalMonetaryTotal sont comparés aux totaux recalculés
+ *     - Les totaux globaux et les ventilations TaxSubtotal sont comparés aux valeurs recalculées
+ *     - En cas d'écart, les valeurs déclarées dans le XML sont restaurées
  *     - Si des écarts ou anomalies sont détectés, une ImportWarningException est levée
  *       (la facture reste récupérable via $e->getInvoice())
  *     - Si tout est cohérent, la facture est retournée normalement
@@ -52,7 +54,8 @@ class XmlImporter
      *
      * En mode lenient :
      *   Les anomalies (BIC invalide, unitCode non standard…) sont collectées.
-     *   Les totaux déclarés sont comparés aux totaux recalculés.
+     *   Les totaux globaux et ventilations TaxSubtotal déclarés sont comparés
+     *   aux valeurs recalculées ; les valeurs XML sont restaurées en cas d'écart.
      *   Si des écarts ou anomalies existent, une ImportWarningException est levée ;
      *   sinon la facture est retournée normalement.
      *
@@ -134,6 +137,7 @@ class XmlImporter
         } else {
             // Mode lenient : charge les totaux déclarés pour comparaison
             self::loadDeclaredTotals($invoice, $xpath);
+            self::loadDeclaredVatBreakdown($invoice, $xpath, $anomalies);
 
             if (!empty($invoice->getInvoiceLines())) {
                 $invoice->calculateTotals();
@@ -1056,6 +1060,88 @@ class XmlImporter
         $invoice->setPrepaidAmount($prepaid);
     }
 
+
+    /**
+     * Lit les ventilations TVA déclarées dans les TaxSubtotal du XML source.
+     *
+     * Elles sont conservées séparément des ventilations recalculées afin de
+     * pouvoir les comparer, puis les restaurer en mode lenient si nécessaire.
+     *
+     * @param InvoiceBase $invoice
+     * @param \DOMXPath $xpath
+     * @param array<string> $anomalies
+     */
+    private static function loadDeclaredVatBreakdown(
+        InvoiceBase $invoice,
+        \DOMXPath $xpath,
+        array &$anomalies
+    ): void {
+        $breakdown = [];
+        $seenKeys = [];
+        $taxSubtotals = $xpath->query('/ubl:Invoice/cac:TaxTotal/cac:TaxSubtotal');
+
+        foreach ($taxSubtotals as $taxSubtotal) {
+            $category = self::getXPathValue($xpath, 'cac:TaxCategory/cbc:ID', null, $taxSubtotal);
+            if ($category === null) {
+                $anomalies[] = 'Ventilation TVA ignorée : catégorie TVA absente dans TaxSubtotal.';
+                continue;
+            }
+
+            $rate = (float) self::getXPathValue(
+                $xpath,
+                'cac:TaxCategory/cbc:Percent',
+                '0',
+                $taxSubtotal
+            );
+            $taxableAmountValue = self::getXPathValue(
+                $xpath,
+                'cbc:TaxableAmount',
+                null,
+                $taxSubtotal
+            );
+            $taxAmountValue = self::getXPathValue(
+                $xpath,
+                'cbc:TaxAmount',
+                null,
+                $taxSubtotal
+            );
+            if ($taxableAmountValue === null || $taxAmountValue === null) {
+                $anomalies[] = sprintf(
+                    'Ventilation TVA %s à %.2f%% : base taxable ou montant TVA absent dans TaxSubtotal.',
+                    $category,
+                    $rate
+                );
+            }
+            $taxableAmount = (float) ($taxableAmountValue ?? 0);
+            $taxAmount = (float) ($taxAmountValue ?? 0);
+            $exemptionReason = self::getXPathValue(
+                $xpath,
+                'cac:TaxCategory/cbc:TaxExemptionReasonCode',
+                null,
+                $taxSubtotal
+            );
+
+            $vat = new VatBreakdown(
+                $category,
+                $rate,
+                $taxableAmount,
+                $taxAmount,
+                $exemptionReason
+            );
+            if (isset($seenKeys[$vat->getKey()])) {
+                $anomalies[] = sprintf(
+                    'Ventilation TVA dupliquée pour la catégorie %s à %.2f%% (motif %s).',
+                    $category,
+                    $rate,
+                    $exemptionReason ?? 'aucun'
+                );
+            }
+            $seenKeys[$vat->getKey()] = true;
+            $breakdown[] = $vat;
+        }
+
+        $invoice->setImportedVatBreakdown($breakdown);
+    }
 
     // =========================================================================
     // Helper XPath

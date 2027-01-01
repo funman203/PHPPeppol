@@ -281,6 +281,13 @@ abstract class InvoiceBase implements \JsonSerializable
      */
     private ?array $importedTotals = null;
 
+    /**
+     * Ventilations TVA telles que déclarées dans les TaxSubtotal du XML source.
+     *
+     * @var array<string, VatBreakdown>|null
+     */
+    private ?array $importedVatBreakdown = null;
+
     // =========================================================================
     // Constructeur
     // =========================================================================
@@ -1005,16 +1012,15 @@ abstract class InvoiceBase implements \JsonSerializable
     }
 
     /**
-     * Compare les totaux déclarés (LegalMonetaryTotal) aux totaux recalculés depuis les lignes
+     * Compare les totaux et ventilations TVA déclarés dans le XML aux valeurs
+     * recalculées depuis les lignes et les AllowanceCharge.
      *
-     * Retourne un tableau d'écarts pour les champs dont la différence dépasse le seuil.
-     * Retourne un tableau vide si aucun importedTotals n'a été chargé.
+     * Retourne les écarts détectés, ou un tableau vide si les données importées
+     * sont cohérentes avec le recalcul.
      *
-     * Les AllowanceCharge sont intégrés dans le recalcul.
-     *
-     * @param float $threshold Seuil de tolérance en unités monétaires (défaut : 0.02 = 2 centimes)
      * @return array<string, array{declared:float, calculated:float, diff:float}>
-     *         Clés possibles : 'taxExclusive', 'taxInclusive', 'taxAmount'
+     *         Les clés simples désignent les totaux globaux ; les clés
+     *         'vatBreakdown.*' désignent les bases ou montants des TaxSubtotal.
      */
     public function checkImportedTotals(): array
     {
@@ -1022,11 +1028,14 @@ abstract class InvoiceBase implements \JsonSerializable
             return [];
         }
 
+        $recalcLineExtension = 0.0;
         $recalcTaxExclusive = 0.0;
         $recalcTaxAmount = 0.0;
 
-        // TVA calculée par taux sur base agrégée, comme la spec l'exige
+        // BT-131 : somme des montants nets des lignes
+        // BT-109 : montant net après remises/majorations document
         foreach ($this->invoiceLines as $line) {
+            $recalcLineExtension += $line->getLineAmount();
             $recalcTaxExclusive += $line->getLineAmount();
         }
 
@@ -1059,11 +1068,14 @@ abstract class InvoiceBase implements \JsonSerializable
         }
         $recalcTaxAmount = round($recalcTaxAmount, 2);
         $recalcTaxInclusive = round($recalcTaxExclusive + $recalcTaxAmount, 2);
+        $recalcPayable = round($recalcTaxInclusive - $this->importedTotals['prepaid'], 2);
 
         $warnings = [];
         foreach ([
+            'lineExtension' => round($recalcLineExtension, 2),
             'taxExclusive' => $recalcTaxExclusive,
             'taxInclusive' => $recalcTaxInclusive,
+            'payable' => $recalcPayable,
             'taxAmount' => $recalcTaxAmount,
         ] as $key => $calcValue) {
             $declared = $this->importedTotals[$key];
@@ -1077,7 +1089,66 @@ abstract class InvoiceBase implements \JsonSerializable
             }
         }
 
+        // Comparaison des ventilations TVA déclarées avec celles recalculées.
+        if ($this->importedVatBreakdown !== null) {
+            $declaredBreakdown = $this->importedVatBreakdown;
+            $calculatedBreakdown = $this->vatBreakdown;
+
+            foreach (array_unique(array_merge(
+                array_keys($declaredBreakdown),
+                array_keys($calculatedBreakdown)
+            )) as $key) {
+                $declared = $declaredBreakdown[$key] ?? null;
+                $calculated = $calculatedBreakdown[$key] ?? null;
+
+                foreach (['taxableAmount', 'taxAmount'] as $amountField) {
+                    $declaredValue = $declared === null
+                        ? 0.0
+                        : ($amountField === 'taxableAmount'
+                            ? $declared->getTaxableAmount()
+                            : $declared->getTaxAmount());
+                    $calculatedValue = $calculated === null
+                        ? 0.0
+                        : ($amountField === 'taxableAmount'
+                            ? $calculated->getTaxableAmount()
+                            : $calculated->getTaxAmount());
+
+                    $diff = round(abs($declaredValue - $calculatedValue), 2);
+                    if ($diff > 0.0) {
+                        $warnings['vatBreakdown.' . $key . '.' . $amountField] = [
+                            'declared' => $declaredValue,
+                            'calculated' => $calculatedValue,
+                            'diff' => $diff,
+                        ];
+                    }
+                }
+            }
+        }
+
         return $warnings;
+    }
+
+    /**
+     * Stocke les ventilations TVA déclarées dans les TaxSubtotal du XML.
+     *
+     * @param array<int, VatBreakdown> $breakdown
+     */
+    public function setImportedVatBreakdown(array $breakdown): void
+    {
+        $this->importedVatBreakdown = [];
+        foreach ($breakdown as $vat) {
+            $key = $vat->getKey();
+            if (isset($this->importedVatBreakdown[$key])) {
+                // Le modèle regroupe les ventilations de même catégorie,
+                // taux et motif, comme le fait calculateTotals().
+                $this->importedVatBreakdown[$key]->addAmount(
+                    $vat->getTaxableAmount(),
+                    $vat->getTaxAmount()
+                );
+            } else {
+                $this->importedVatBreakdown[$key] = $vat;
+            }
+        }
     }
 
     // =========================================================================
@@ -1299,9 +1370,9 @@ abstract class InvoiceBase implements \JsonSerializable
     /**
      * Restaure les totaux déclarés dans le XML comme valeurs actives de la facture.
      *
-     * Appelé en mode lenient quand des écarts sont détectés entre les totaux
-     * déclarés par l'émetteur et les totaux recalculés depuis les lignes.
-     * L'objet retourné reflète alors ce que l'émetteur a déclaré, pas le recalcul.
+     * Appelé en mode lenient quand des écarts sont détectés entre les montants
+     * déclarés par l'émetteur et les valeurs recalculées depuis les lignes.
+     * Restaure les totaux globaux et les ventilations TVA déclarées dans le XML.
      */
     public function restoreImportedTotals(): void
     {
@@ -1314,6 +1385,10 @@ abstract class InvoiceBase implements \JsonSerializable
         $this->sumOfLineNetAmounts = $this->importedTotals['lineExtension'];
         $this->payableAmount = $this->importedTotals['payable'];
         $this->prepaidAmount = $this->importedTotals['prepaid'];
+
+        if ($this->importedVatBreakdown !== null) {
+            $this->vatBreakdown = $this->importedVatBreakdown;
+        }
     }
 
     // =========================================================================

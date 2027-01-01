@@ -303,6 +303,51 @@ class RoundTripTest extends TestCase
         $this->assertSame('VATEX-EU-IC', array_values($imported->getVatBreakdown())[0]->getExemptionReason());
     }
 
+    public function testImportLenientPreserveDeclaredVatBreakdownWhenInconsistent(): void
+    {
+        $original = new \PeppolInvoice('INV-VAT-IMPORT-001', '2025-03-15');
+        $original->setDueDate('2025-04-15');
+        $original->setSeller($this->makeParty('Vendeur SA', 'BE0123456789'));
+        $original->setBuyer($this->makeParty('Acheteur SPRL', 'BE0987654321'));
+        $original->addInvoiceLine(new InvoiceLine('1', 'Prestation', 1.0, 'C62', 100.00, 'S', 21.0));
+        $original->calculateTotals();
+
+        $xml = (new XmlExporter($original))->toUbl21();
+        $dom = new \DOMDocument();
+        $this->assertTrue($dom->loadXML($xml));
+
+        $xpath = new \DOMXPath($dom);
+        $xpath->registerNamespace('ubl', 'urn:oasis:names:specification:ubl:schema:xsd:Invoice-2');
+        $xpath->registerNamespace('cac', 'urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2');
+        $xpath->registerNamespace('cbc', 'urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2');
+
+        // Le XML déclare une base et une TVA différentes de celles des lignes.
+        $taxableAmount = $xpath->query('/ubl:Invoice/cac:TaxTotal/cac:TaxSubtotal/cbc:TaxableAmount')->item(0);
+        $taxAmount = $xpath->query('/ubl:Invoice/cac:TaxTotal/cac:TaxSubtotal/cbc:TaxAmount')->item(0);
+        $this->assertNotNull($taxableAmount);
+        $this->assertNotNull($taxAmount);
+        $taxableAmount->nodeValue = '90.00';
+        $taxAmount->nodeValue = '18.90';
+
+        try {
+            \PeppolInvoice::fromXml($dom->saveXML(), strict: false);
+            $this->fail('Une incohérence de ventilation TVA doit déclencher ImportWarningException.');
+        } catch (\Peppol\Exceptions\ImportWarningException $e) {
+            $imported = $e->getInvoice();
+
+            $this->assertArrayHasKey('vatBreakdown.S_21_.taxableAmount', $e->getWarnings());
+            $this->assertArrayHasKey('vatBreakdown.S_21_.taxAmount', $e->getWarnings());
+
+            $breakdown = array_values($imported->getVatBreakdown());
+            $this->assertCount(1, $breakdown);
+            $this->assertEqualsWithDelta(90.00, $breakdown[0]->getTaxableAmount(), 0.001);
+            $this->assertEqualsWithDelta(18.90, $breakdown[0]->getTaxAmount(), 0.001);
+
+            // Le total global déclaré reste lui aussi celui du XML.
+            $this->assertEqualsWithDelta(21.00, $imported->getTotalVatAmount(), 0.001);
+        }
+    }
+
     // =========================================================================
     // Helpers
     // =========================================================================
