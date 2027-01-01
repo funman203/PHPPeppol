@@ -176,23 +176,6 @@ class EN16931Invoice extends InvoiceBase
     }
     
     /**
-     * Validation EN 16931 spécifique
-     * 
-     * @return array<string>
-     */
-    public function validate(): array
-    {
-        $errors = parent::validate();
-
-        // BR-CO-25 : date d'échéance OU conditions de paiement obligatoires si montant > 0
-        if ($this->payableAmount > 0 && empty($this->dueDate) && empty($this->paymentTerms)) {
-            $errors[] = "BR-CO-25: Date d'échéance ou conditions de paiement obligatoires si montant > 0";
-        }
-
-        return $errors;
-    }
-    
-    /**
      * Retourne l'identifiant de customisation pour EN 16931
      * 
      * @return string
