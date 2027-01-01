@@ -29,15 +29,21 @@ Le résultat recherché n'est pas simplement une liste de propriétés PHP. Il d
 
 Référence de travail retenue au 2027-01-01 :
 
-- **Peppol BIS Billing 3.0, version 3.0.22** : https://docs.peppol.eu/poacc/billing/3.0/bis/
-- **Tree syntaxique de l'Invoice UBL** : https://docs.peppol.eu/poacc/billing/3.0/syntax/ubl-invoice/tree/
-- **Règles de validation de la transaction** : section 15 et section 16 du document BIS ci-dessus.
-- **Règles EN 16931 liées à UBL** : https://docs.peppol.eu/poacc/billing/3.0/rules/ubl-tc434/
-- **Listes de codes Peppol** : section 12 du document BIS et les listes de codes officielles référencées par ces pages.
+- **Peppol BIS Billing 3.0.22-hotfix** : version applicable à la date de démarrage de l'audit. Release date 2026-10-28 ; publication annoncée le 2026-11-23 ; date obligatoire depuis le 2026-12-14.
+- **Documentation BIS** : https://docs.peppol.eu/poacc/billing/3.0/bis/
+- **Tree syntaxique Invoice UBL** : https://docs.peppol.eu/poacc/billing/3.0/syntax/ubl-invoice/tree/
+- **Release notes officielles** : https://docs.peppol.eu/poacc/billing/3.0/release-notes/
+- **Liste des versions / dates obligatoires OpenPeppol** : https://peppol.org/documentation/technical-documentation/post-award-documentation/
+- **Règles de validation EN 16931 liées à UBL** : https://docs.peppol.eu/poacc/billing/3.0/rules/ubl-tc434/
+- **Listes de codes Peppol** : section 12 du BIS et pages des listes de codes officielles.
 
-La page du tree consultée porte le libellé « May 2026 Release ». La page de spécification BIS consultée annonce la version 3.0.22. Les liens non versionnés peuvent évoluer : noter la version réellement consultée et la date de consultation lors de chaque mise à jour importante.
+**Précision de version importante :** la page du tree actuellement publiée sous le lien non versionné porte toujours le libellé « May 2026 Release » (BIS 3.0.21). Les release notes de 3.0.22-hotfix décrivent uniquement des changements de règles de validation / restrictions de codes de type de facture, sans modification du tree syntaxique. L'audit utilisera donc :
+- le tree « May 2026 Release » comme référence structurelle actuellement publiée ;
+- les règles et listes de codes de 3.0.22-hotfix comme référence de validation applicable au 2027-01-01.
 
-**Ne pas utiliser la documentation /upcoming comme référence d'implémentation pour ce chantier** : elle décrit la version 3.1.0 en préparation, et non le périmètre 3.0.22 retenu.
+La version 3.1.0, publiée le 2026-11-23 mais dont l'entrée en application est annoncée au 2027-02-22, reste une version future à la date de cet audit. **Ne pas mélanger ses modifications structurelles ou ses artefacts de validation avec le périmètre 3.0.22-hotfix.** En particulier, les artefacts 1.3.17 annoncés pour 3.1.0 ne doivent pas être considérés comme la référence du présent audit ; le référentiel 3.0.22 repose sur les artefacts 1.3.16, avec le hotfix de règle publié pour 3.0.22.
+
+Les liens non versionnés peuvent évoluer : noter la version réellement consultée et la date de consultation lors de chaque mise à jour importante.
 
 ### 2.2 Périmètre fonctionnel
 
@@ -210,35 +216,25 @@ Livrable : ce document de suivi et les premières observations. Ce n'est pas enc
 
 ### Étape 1 — Inventaire exhaustif du tree Invoice
 
-**Statut : à faire**
+**Statut : inventaire structurel effectué ; correspondance BT détaillée à finaliser**
 
-À partir du tree officiel, parcourir le document dans son ordre XML et inventorier chaque nœud :
-- document racine et en-tête ;
-- période de facturation ;
-- références de commande, facture précédente, contrat, projet, avis et documents justificatifs ;
-- vendeur, acheteur, bénéficiaire du paiement (Payee) et représentant fiscal ;
-- livraison ;
-- moyens et conditions de paiement ;
-- remises et majorations au niveau document ;
-- totaux TVA et ventilations ;
-- totaux monétaires ;
-- lignes, périodes de ligne, références, remises/majorations, article, classification, prix et TVA.
+Travail effectué le 2027-01-01 :
+- [x] Parcours du tree Invoice dans l'ordre UBL.
+- [x] Recensement des éléments racine, groupes agrégés, principaux éléments enfants et cardinalités.
+- [x] Recensement des attributs obligatoires / optionnels signalés par le tree (currencyID, unitCode, schemeID, mimeCode, filename, listID, listVersionID, etc.).
+- [x] Identification des principaux groupes répétables et des règles conditionnelles visibles dans le tree.
+- [x] Première comparaison visuelle avec les classes PHP et les méthodes d'import/export ; voir sections 10 et 11.
+- [ ] Compléter la correspondance BT pour chaque élément terminal, y compris les éléments UBL purement syntaxiques sans BT.
+- [ ] Vérifier les conditions et les règles associées sur chaque page détaillée, plutôt que déduire les règles du seul tree.
+- [ ] Transformer l'inventaire de section 10 en matrice ligne par ligne avec preuves de tests.
 
-Pour chaque nœud :
-1. reporter le chemin XML exact ;
-2. identifier le BT/BG correspondant ;
-3. noter la cardinalité telle qu'exposée par le tree ;
-4. noter les attributs et cardinalités propres ;
-5. relever les conditions textuelles associées au tree ;
-6. noter si l'élément est dans un groupe facultatif ou répétable.
+L'inventaire structurel est suffisamment avancé pour commencer le rapprochement avec le code ; il ne constitue pas encore une couverture normative exhaustive. Le tree ne donne pas systématiquement le BT dans chaque ligne, et certaines règles (notamment les attributs ou conditions de groupes) doivent être confirmées sur les pages détaillées ou dans le Schematron.
 
-Ne pas commencer par le code PHP : la liste de référence doit être complète avant le rapprochement avec l'implémentation.
-
-Livrable attendu : inventaire exhaustif de tous les nœuds du tree Invoice, intégré à la matrice.
-
+Livrable courant : section 10, inventaire structurel du tree Invoice. Livrable restant : matrice détaillée BT/BG / UBL / code / test.
+  
 ### Étape 2 — Audit du modèle PHP
 
-**Statut : à faire ; premiers constats en section 6**
+**Statut : première passe sur les classes principales effectuée ; mapping exhaustif à faire**
 
 Comparer chaque nœud de l'étape 1 avec les classes :
 - src/Core/InvoiceBase.php
@@ -268,7 +264,7 @@ Livrable : mapping propriété PHP ↔ BT/BG ↔ chemin UBL, avec les écarts de
 
 ### Étape 3 — Audit de l'import XML
 
-**Statut : à faire**
+**Statut : première passe sur les groupes principaux effectuée ; analyse élément par élément à compléter**
 
 Fichier principal : src/Formats/XmlImporter.php.
 
@@ -293,7 +289,7 @@ Livrable : état d'import par élément, avec tests ou reproduction nécessaires
 
 ### Étape 4 — Audit de l'export XML
 
-**Statut : à faire**
+**Statut : première passe sur les éléments générés effectuée ; analyse élément par élément à compléter**
 
 Fichier principal : src/Formats/XmlExporter.php et éventuels exporters spécialisés.
 
@@ -563,9 +559,390 @@ La liste de modèles est une liste de départ, à compléter avec les classes ef
 
 ## 9. Références
 
-- Peppol BIS Billing 3.0.22 : https://docs.peppol.eu/poacc/billing/3.0/bis/
-- Tree UBL Invoice : https://docs.peppol.eu/poacc/billing/3.0/syntax/ubl-invoice/tree/
+- Peppol BIS Billing 3.0.22-hotfix — release notes : https://docs.peppol.eu/poacc/billing/3.0/release-notes/
+- Tree UBL Invoice (page publiée sous « May 2026 Release ») : https://docs.peppol.eu/poacc/billing/3.0/syntax/ubl-invoice/tree/
+- OpenPeppol — dates de publication et d'application : https://peppol.org/documentation/technical-documentation/post-award-documentation/
 - Règles EN 16931 liées à UBL : https://docs.peppol.eu/poacc/billing/3.0/rules/ubl-tc434/
+- Détails du groupe cac:PaymentMeans : https://docs.peppol.eu/poacc/billing/3.0/syntax/ubl-invoice/cac-PaymentMeans/
+- Détails du groupe cac:BillingReference : https://docs.peppol.eu/poacc/billing/3.0/syntax/ubl-invoice/cac-BillingReference/
+- Détails de TaxTotal / TaxSubtotal : https://docs.peppol.eu/poacc/billing/3.0/syntax/ubl-invoice/cac-TaxTotal/
+- Détails de LegalMonetaryTotal : https://docs.peppol.eu/poacc/billing/3.0/syntax/ubl-invoice/cac-LegalMonetaryTotal/
+- Détails de InvoiceLine / Item / Price : https://docs.peppol.eu/poacc/billing/3.0/syntax/ubl-invoice/cac-InvoiceLine/
 - Documentation des listes de codes : chapitre 12 de la spécification Peppol BIS ci-dessus.
 - Schémas UBL et namespaces : chapitre 14 de la spécification Peppol BIS ci-dessus.
 
+
+
+---
+
+## 10. Inventaire structurel du tree Invoice (première passe)
+
+**Source :** https://docs.peppol.eu/poacc/billing/3.0/syntax/ubl-invoice/tree/  
+**Libellé affiché par la documentation :** Peppol BIS Billing 3.0 — May 2026 Release.  
+**Date de consultation :** 2027-01-01.
+
+Les cardinalités ci-dessous sont celles du tree Peppol. La cardinalité d'un enfant est toujours à lire dans le contexte de la présence du parent. Les symboles M/O de la page servent à décrire des attributs et ne sont pas convertis en cardinalités.
+
+### 10.1 Éléments enfants directs de ubl:Invoice
+
+L'ordre ci-dessous suit l'ordre présenté par le tree. Cet ordre est également à vérifier dans l'exporteur, car un document conforme à UBL ne peut pas toujours déplacer librement les éléments.
+
+| Cardinalité | Élément | BT/BG principalement associé | Remarque |
+|---:|---|---|---|
+| 1..1 | cbc:CustomizationID | BT-24 | Specification identifier |
+| 1..1 | cbc:ProfileID | BT-23 | Business process type |
+| 1..1 | cbc:ID | BT-1 | Invoice number |
+| 1..1 | cbc:IssueDate | BT-2 | Invoice issue date |
+| 0..1 | cbc:DueDate | BT-9 | Payment due date |
+| 1..1 | cbc:InvoiceTypeCode | BT-3 | Invoice type code |
+| 0..1 | cbc:Note | BT-22 | Non répétable, sauf cas particulier lorsque vendeur et acheteur sont allemands |
+| 0..1 | cbc:TaxPointDate | BT-7 | VAT point date |
+| 1..1 | cbc:DocumentCurrencyCode | BT-5 | Invoice currency code |
+| 0..1 | cbc:TaxCurrencyCode | BT-6 | VAT accounting currency code |
+| 0..1 | cbc:AccountingCost | BT-19 | Buyer accounting reference |
+| 0..1 | cbc:BuyerReference | BT-10 | Buyer reference |
+| 0..1 | cac:InvoicePeriod | BG-14 | Période de facturation |
+| 0..1 | cac:OrderReference | BT-13 / BT-14 | Purchase order / sales order |
+| 0..n | cac:BillingReference | BG-3 | Une ou plusieurs factures précédentes |
+| 0..1 | cac:DespatchDocumentReference | BT-16 | Despatch advice reference |
+| 0..1 | cac:ReceiptDocumentReference | BT-15 | Receiving advice reference |
+| 0..1 | cac:OriginatorDocumentReference | BT-17 | Tender or lot reference |
+| 0..1 | cac:ContractDocumentReference | BT-12 | Contract reference |
+| 0..n | cac:AdditionalDocumentReference | BG-24 | Supporting documents / invoiced object identifier |
+| 0..1 | cac:ProjectReference | BT-11 | Project reference |
+| 1..1 | cac:AccountingSupplierParty | BG-4 | Seller |
+| 1..1 | cac:AccountingCustomerParty | BG-7 | Buyer |
+| 0..1 | cac:PayeeParty | BG-10 | Payee, si différent du seller |
+| 0..1 | cac:TaxRepresentativeParty | BG-11 | Seller tax representative |
+| 0..1 | cac:Delivery | BG-13 | Delivery information |
+| 0..n | cac:PaymentMeans | BG-16 | Plusieurs moyens / instructions de paiement possibles |
+| 0..1 | cac:PaymentTerms | BT-20 | Payment terms |
+| 0..n | cac:AllowanceCharge | BG-20 / BG-21 | Remises et majorations au niveau document |
+| 1..2 | cac:TaxTotal | BT-110 / BT-111 | Deux occurrences conditionnelles si BT-6 est fourni |
+| 1..1 | cac:LegalMonetaryTotal | BG-22 | Document totals |
+| 1..n | cac:InvoiceLine | BG-25 | Au moins une ligne |
+
+### 10.2 Références, périodes et documents joints
+
+| Groupe / chemin | Cardinalité | Enfants directs et cardinalités | Informations à préserver |
+|---|---:|---|---|
+| cac:InvoicePeriod | 0..1 | cbc:StartDate 0..1 ; cbc:EndDate 0..1 ; cbc:DescriptionCode 0..1 | Le groupe n'est pertinent que si une date de début ou de fin est fournie ; DescriptionCode correspond à BT-8 |
+| cac:OrderReference | 0..1 | cbc:ID 1..1 ; cbc:SalesOrderID 0..1 | Si la sales order existe sans purchase order, ID doit contenir la sentinelle NA |
+| cac:BillingReference | 0..n | cac:InvoiceDocumentReference 1..1 | Le groupe peut être répété pour plusieurs factures précédentes |
+| cac:BillingReference/cac:InvoiceDocumentReference | 1..1 dans chaque groupe | cbc:ID 1..1 ; cbc:IssueDate 0..1 | Date nécessaire lorsque l'identifiant précédent n'est pas unique |
+| cac:DespatchDocumentReference | 0..1 | cbc:ID 1..1 | ID obligatoire quand le groupe est présent |
+| cac:ReceiptDocumentReference | 0..1 | cbc:ID 1..1 | ID obligatoire quand le groupe est présent |
+| cac:OriginatorDocumentReference | 0..1 | cbc:ID 1..1 | Tender / lot ; élément distinct de la référence de contrat |
+| cac:ContractDocumentReference | 0..1 | cbc:ID 1..1 | ID obligatoire quand le groupe est présent |
+| cac:ProjectReference | 0..1 | cbc:ID 1..1 | ID obligatoire quand le groupe est présent |
+| cac:AdditionalDocumentReference | 0..n | cbc:ID 1..1 ; @schemeID optionnel ; cbc:DocumentTypeCode 0..1 ; cbc:DocumentDescription 0..1 ; cac:Attachment 0..1 ; cac:ExternalReference 0..1 | Le groupe couvre un identifiant d'objet, une pièce jointe embarquée ou une référence externe |
+| cac:AdditionalDocumentReference/cac:Attachment | 0..1 | cbc:EmbeddedDocumentBinaryObject 0..1 | @mimeCode et @filename obligatoires si l'objet binaire est présent |
+| cac:AdditionalDocumentReference/cac:ExternalReference | 0..1 | cbc:URI 1..1 | URL d'un document externe ; ne pas la confondre avec un fichier embarqué |
+
+### 10.3 Parties : vendeur et acheteur
+
+Les deux groupes contiennent un cac:Party obligatoire. Le tree a une structure proche pour les deux parties, mais certaines cardinalités diffèrent.
+
+| Chemin sous cac:Party | Seller | Buyer | Enfants / attributs |
+|---|---:|---:|---|
+| cbc:EndpointID | 1..1 | 1..1 | @schemeID obligatoire |
+| cac:PartyIdentification | 0..n | 0..1 | cbc:ID 1..1 ; @schemeID optionnel |
+| cac:PartyName | 0..1 | 0..1 | cbc:Name 1..1 |
+| cac:PostalAddress | 1..1 | 1..1 | Structure d'adresse détaillée ci-dessous |
+| cac:PartyTaxScheme | 0..2 | 0..1 | cbc:CompanyID 1..1 ; cac:TaxScheme 1..1 contenant cbc:ID 1..1 |
+| cac:PartyLegalEntity | 1..1 | 1..1 | cbc:RegistrationName 1..1 ; cbc:CompanyID 0..1 avec @schemeID optionnel ; cbc:CompanyLegalForm 0..1 pour Seller |
+| cac:Contact | 0..1 | 0..1 | cbc:Name 0..1 ; cbc:Telephone 0..1 ; cbc:ElectronicMail 0..1 |
+
+Structure de cac:PostalAddress (Seller BT-35 à BT-40, Buyer BT-50 à BT-55) :
+
+- cbc:StreetName : 0..1
+- cbc:AdditionalStreetName : 0..1
+- cbc:CityName : 0..1
+- cbc:PostalZone : 0..1
+- cbc:CountrySubentity : 0..1
+- cac:AddressLine : 0..1, contenant cbc:Line 1..1
+- cac:Country : 1..1, contenant cbc:IdentificationCode 1..1
+
+Points d'attention :
+- les sous-éléments de l'adresse sont individuellement optionnels dans le tree ; les obligations métier sont exprimées par les règles de validation et le droit applicable ;
+- Seller PartyTaxScheme peut contenir jusqu'à deux identifiants fiscaux, alors que le modèle actuel n'en expose qu'un ;
+- PartyIdentification est répétable pour le Seller ;
+- la trading name (PartyName) et la legal registration name (PartyLegalEntity/RegistrationName) sont deux notions distinctes.
+
+### 10.4 Payee, représentant fiscal et livraison
+
+**Payee — cac:PayeeParty 0..1**
+- cac:PartyIdentification 0..1 : cbc:ID 1..1 ; @schemeID optionnel ;
+- cac:PartyName 1..1 : cbc:Name 1..1 ;
+- cac:PartyLegalEntity 0..1 : cbc:CompanyID 1..1 ; @schemeID optionnel.
+
+**Représentant fiscal — cac:TaxRepresentativeParty 0..1**
+- cac:PartyName 1..1 : cbc:Name 1..1 ;
+- cac:PostalAddress 1..1 : mêmes composantes d'adresse que ci-dessus ;
+- cac:PartyTaxScheme 1..1 : cbc:CompanyID 1..1 et cac:TaxScheme 1..1 avec cbc:ID 1..1.
+
+**Livraison — cac:Delivery 0..1**
+- cbc:ActualDeliveryDate 0..1 ;
+- cac:DeliveryLocation 0..1 : cbc:ID 0..1 et @schemeID optionnel ; cac:Address 0..1 avec structure d'adresse ;
+- cac:DeliveryParty 0..1 : cac:PartyName 1..1 avec cbc:Name 1..1.
+
+### 10.5 Moyens et conditions de paiement
+
+**cac:PaymentMeans 0..n — BG-16**
+- cbc:PaymentMeansCode 1..1 ; attribut @name optionnel ;
+- cbc:PaymentID 0..1 ;
+- cac:CardAccount 0..1 : cbc:PrimaryAccountNumberID 1..1 ; cbc:NetworkID 1..1 (élément syntaxique) ; cbc:HolderName 0..1 ;
+- cac:PayeeFinancialAccount 0..1 : cbc:ID 1..1 ; cbc:Name 0..1 ; cac:FinancialInstitutionBranch 0..1 avec cbc:ID 1..1 ;
+- cac:PaymentMandate 0..1 : cbc:ID 0..1 ; cac:PayerFinancialAccount 0..1 avec cbc:ID 1..1.
+
+**cac:PaymentTerms 0..1**
+- cbc:Note 1..1, qui porte BT-20.
+
+La répétabilité de PaymentMeans est importante : le modèle ne doit pas limiter arbitrairement une facture à un seul moyen de paiement si la bibliothèque prétend couvrir le tree complet.
+
+### 10.6 Remises et majorations
+
+**cac:AllowanceCharge 0..n — groupes BG-20 / BG-21 au niveau document**
+- cbc:ChargeIndicator 1..1 ;
+- cbc:AllowanceChargeReasonCode 0..1 ;
+- cbc:AllowanceChargeReason 0..1 ;
+- cbc:MultiplierFactorNumeric 0..1 ;
+- cbc:Amount 1..1 avec @currencyID obligatoire ;
+- cbc:BaseAmount 0..1 avec @currencyID obligatoire si présent ;
+- cac:TaxCategory 1..1 : cbc:ID 1..1 ; cbc:Percent 0..1 ; cac:TaxScheme 1..1 avec cbc:ID 1..1.
+
+La structure de remise / majoration au niveau ligne est similaire, mais rattachée à chaque InvoiceLine (BG-27 / BG-28 selon le mapping métier) et peut être répétée 0..n. La remise de prix dans cac:Price est un autre objet AllowanceCharge, avec ChargeIndicator fixé à false.
+
+### 10.7 TVA et totaux
+
+**cac:TaxTotal 1..2**
+- cbc:TaxAmount 1..1 avec @currencyID obligatoire ;
+- cac:TaxSubtotal 0..n.
+
+Si BT-6 (TaxCurrencyCode) est utilisé, le tree précise qu'il faut deux TaxTotal : un avec les ventilations et un second sans TaxSubtotal, qui porte BT-111 en devise comptable. C'est la raison pour laquelle la correction historique « un seul TaxTotal » ne doit pas être interprétée comme une règle universelle sans cette condition.
+
+**cac:TaxSubtotal 0..n — BG-23**
+- cbc:TaxableAmount 1..1 avec @currencyID obligatoire ;
+- cbc:TaxAmount 1..1 avec @currencyID obligatoire ;
+- cac:TaxCategory 1..1 :
+  - cbc:ID 1..1 ;
+  - cbc:Percent 0..1 ;
+  - cbc:TaxExemptionReasonCode 0..1 ;
+  - cbc:TaxExemptionReason 0..1 ;
+  - cac:TaxScheme 1..1 avec cbc:ID 1..1.
+
+**cac:LegalMonetaryTotal 1..1 — BG-22**
+- cbc:LineExtensionAmount 1..1 avec @currencyID obligatoire ;
+- cbc:TaxExclusiveAmount 1..1 avec @currencyID obligatoire ;
+- cbc:TaxInclusiveAmount 1..1 avec @currencyID obligatoire ;
+- cbc:AllowanceTotalAmount 0..1 avec @currencyID obligatoire si présent ;
+- cbc:ChargeTotalAmount 0..1 avec @currencyID obligatoire si présent ;
+- cbc:PrepaidAmount 0..1 avec @currencyID obligatoire si présent ;
+- cbc:PayableRoundingAmount 0..1 avec @currencyID obligatoire si présent ;
+- cbc:PayableAmount 1..1 avec @currencyID obligatoire.
+
+### 10.8 Lignes de facture, article et prix
+
+**cac:InvoiceLine 1..n — BG-25**
+- cbc:ID 1..1 ;
+- cbc:Note 0..1 ;
+- cbc:InvoicedQuantity 1..1 avec @unitCode obligatoire ;
+- cbc:LineExtensionAmount 1..1 avec @currencyID obligatoire ;
+- cbc:AccountingCost 0..1 ;
+- cac:InvoicePeriod 0..1 : cbc:StartDate 0..1 ; cbc:EndDate 0..1 ;
+- cac:OrderLineReference 0..1 : cbc:LineID 1..1 ;
+- cac:DocumentReference 0..1 : cbc:ID 1..1 avec @schemeID optionnel ; cbc:DocumentTypeCode 1..1 (code 130 dans le cas de l'invoiced object identifier) ;
+- cac:AllowanceCharge 0..n : mêmes principaux enfants qu'au niveau document, montants avec @currencyID obligatoire ;
+- cac:Item 1..1 ;
+- cac:Price 1..1.
+
+**cac:Item — BG-31**
+- cbc:Description 0..1 ;
+- cbc:Name 1..1 ;
+- cac:BuyersItemIdentification 0..1 : cbc:ID 1..1 ;
+- cac:SellersItemIdentification 0..1 : cbc:ID 1..1 ;
+- cac:StandardItemIdentification 0..1 : cbc:ID 1..1 avec @schemeID obligatoire ;
+- cac:OriginCountry 0..1 : cbc:IdentificationCode 1..1 ;
+- cac:CommodityClassification 0..n : cbc:ItemClassificationCode 1..1 avec @listID obligatoire et @listVersionID optionnel ;
+- cac:ClassifiedTaxCategory 1..1 : cbc:ID 1..1 ; cbc:Percent 0..1 ; cac:TaxScheme 1..1 avec cbc:ID 1..1 ;
+- cac:AdditionalItemProperty 0..n : cbc:Name 1..1 ; cbc:Value 1..1.
+
+**cac:Price — BG-29**
+- cbc:PriceAmount 1..1 avec @currencyID obligatoire ;
+- cbc:BaseQuantity 0..1 avec @unitCode optionnel ;
+- cac:AllowanceCharge 0..1 (price discount) : cbc:ChargeIndicator 1..1 fixé à false ; cbc:Amount 1..1 avec @currencyID obligatoire ; cbc:BaseAmount 0..1 avec @currencyID obligatoire.
+
+### 10.9 Premières implications de cardinalité
+
+Les cardinalités qui doivent être explicitement testées dans PHPPeppol sont notamment :
+
+- BillingReference : 0..n, alors que le modèle actuel conserve une seule référence de facture précédente ;
+- PaymentMeans : 0..n, alors que le modèle expose un seul PaymentInfo ;
+- TaxTotal : 1..2, avec la condition liée à BT-6 ;
+- InvoiceLine : 1..n, pris en charge par une collection ;
+- AdditionalDocumentReference : 0..n, pris en charge pour les documents attachés, mais pas pour toutes les formes (URL externe / identifiants complets) ;
+- CommodityClassification : 0..n, alors que InvoiceLine ne contient qu'un seul code de classification ;
+- AdditionalItemProperty : 0..n, sans propriété correspondante dans InvoiceLine ;
+- Seller PartyIdentification : 0..n, alors que Party ne possède pas une collection d'identifiants.
+
+---
+
+## 11. Première cartographie du modèle, de l'import et de l'export
+
+Cette section est une première passe issue de la lecture du code. Elle ne remplace pas encore la matrice ligne par ligne. « Présent » signifie qu'une partie du chemin existe ; cela ne signifie pas automatiquement que toutes les cardinalités, attributs et conditions sont couverts ou testés.
+
+| Domaine | Modèle PHP | Import XML | Export XML | État provisoire / constat |
+|---|---|---|---|---|
+| Numéro, date, type, devise (BT-1/2/3/5) | InvoiceBase | Constructeur depuis les valeurs racine | Oui | Présent ; validation et attributs à vérifier |
+| CustomizationID / ProfileID (BT-24/23) | Pas de propriété dans InvoiceBase | Pas conservés | Valeurs configurées par XmlExporter | Partiel : export paramétré, pas de round-trip fidèle |
+| DueDate, Note, BuyerReference, AccountingCost en-tête | Propriétés InvoiceBase | Oui pour plusieurs champs | Oui pour plusieurs champs | Présent, mais vérifier les cas vides / répétitions / conditions |
+| TaxPointDate (BT-7) et TaxCurrencyCode (BT-6) | Absents | Non lus ; éléments non listés dans knownInvoiceElements | Non exportés | Absent |
+| InvoicePeriod (BG-14) | Dates StartDate / EndDate | Oui | Oui | Partiel : DescriptionCode / BT-8 absent |
+| OrderReference | Deux références scalaires | Premier groupe lu | Un groupe exporté | Présent pour 0..1 ; condition de ID = NA à tester |
+| BillingReference (BG-3) | Un numéro + une date | Première référence lue | Une référence exportée | Partiel : tree autorise 0..n |
+| OriginatorDocumentReference (BT-17) | Absent | Non lu ; élément absent de la liste connue racine | Non exporté | Absent |
+| Despatch / Receipt / Contract / Project references | Champs scalaires | Oui | Oui | Présent pour ces groupes à occurrence unique |
+| AdditionalDocumentReference (BG-24) | Tableau AttachedDocument | Embarqué uniquement ; les références externes sont ignorées | Embarqué uniquement | Partiel : ID / schemeID / ExternalReference et DocumentTypeCode à préserver |
+| Seller / Buyer | Party | Champs principaux seulement | Champs principaux seulement | Partiel : voir détails ci-dessous |
+| Payee / TaxRepresentativeParty | Pas de modèle dédié | Non lus | Non exportés | Absent |
+| Adresse | Address | Rue, ville, code postal, pays uniquement | Rue, ville, code postal, pays + AdditionalStreetName | Partiel : CountrySubentity / AddressLine absents |
+| Delivery (BG-13) | DeliveryDate uniquement dans InvoiceBase | ActualDeliveryDate uniquement | ActualDeliveryDate uniquement | Partiel : DeliveryLocation, Address et DeliveryParty absents |
+| PaymentMeans (BG-16) | Un PaymentInfo | Un bloc et seulement si IBAN trouvé | Un bloc et seulement si IBAN trouvé | Partiel : cardinalité 0..n et comptes / cartes / domiciliations manquants |
+| PaymentTerms (BT-20) | paymentTerms | Oui | Oui | Présent ; règles de présence à revoir |
+| AllowanceCharge document / ligne | Collections et modèle AllowanceCharge | Oui pour les principaux champs | Oui pour les principaux champs | Présent partiel ; vérifier toutes règles et listes de motifs |
+| TaxTotal / TaxSubtotal | totalVatAmount + VatBreakdown | Lit le premier TaxTotal / les sous-totaux directs | Un TaxTotal avec sous-totaux | Partiel : BT-6 / BT-111 non gérés |
+| VAT exemption reason | Code uniquement dans VatBreakdown | Code importé ; texte non préservé | Texte reconstruit depuis VATEX | Partiel : BT-121 texte source perdu |
+| LegalMonetaryTotal | Totaux scalaires principaux | Lit les principaux totaux | Émet les principaux totaux | Partiel : PayableRoundingAmount absent |
+| InvoiceLine / Item / Price | InvoiceLine riche, mais non exhaustive | Champs principaux et certaines références | Champs principaux et certaines références | Partiel : voir détails ci-dessous |
+
+### 11.1 Parties : pertes et contraintes
+
+- Party ne sépare pas réellement la trading name (PartyName/Name) du nom légal (PartyLegalEntity/RegistrationName) : l'exporteur écrit la même valeur dans les deux et l'importeur lit RegistrationName.
+- Seller et Buyer n'ont pas de contact structuré distinct (nom, téléphone et email). Party expose un téléphone, mais l'importeur et l'exporteur actuels ne le chargent / sérialisent pas ; seul l'email est pris en charge dans les chemins examinés.
+- Party ne permet qu'un seul vatId et un seul companyId ; les schemes associés aux PartyIdentification et CompanyID ne sont pas préservés.
+- L'importeur Seller exige name + vatId et un ensemble street/city/postal/country complet avant de construire Party. Le tree rend plusieurs composants d'adresse individuellement optionnels et autorise des identifiants fiscaux différents ; le code est donc plus restrictif que le profil pour certains cas.
+- Le Buyer n'importe pas PartyIdentification ; son companyId est chargé depuis PartyLegalEntity/CompanyID.
+- L'exporteur ne représente pas tous les champs d'adresse du tree et ne distingue pas trading name et legal registration name.
+
+### 11.2 Pièces jointes
+
+- Le modèle contient une collection, donc plusieurs documents embarqués sont représentables.
+- loadAttachedDocuments ignore tout AdditionalDocumentReference sans EmbeddedDocumentBinaryObject. Une ExternalReference/URI est donc perdue et n'est pas signalée comme anomalie par cette méthode.
+- L'exporteur écrit systématiquement cbc:ID = Attachment ; il ne préserve ni l'identifiant source ni son éventuel schemeID.
+- AttachedDocument possède documentType et l'importeur le lit, mais addAttachedDocuments n'exporte pas DocumentTypeCode.
+- L'exporteur sait produire mimeCode, filename et le binaire Base64 ; l'URI externe reste absente.
+
+### 11.3 Paiement
+
+- InvoiceBase contient un seul PaymentInfo nullable alors que le tree autorise 0..n PaymentMeans.
+- L'importeur cherche un IBAN avec getXPathValue (première occurrence) et ignore le bloc si aucun IBAN n'est trouvé ; les paiements par carte ou direct debit ne sont donc pas représentés par ce chemin.
+- L'exporteur n'émet PaymentMeans que si PaymentInfo et IBAN sont renseignés.
+- CardAccount, PaymentMandate, PayerFinancialAccount et les autres éléments optionnels du tree ne sont pas modélisés dans PaymentInfo.
+- Le code BIC dans FinancialInstitutionBranch et l'IBAN dans PayeeFinancialAccount sont des cas particuliers du modèle, et ne couvrent pas toute la structure de PaymentMeans.
+
+### 11.4 TVA et totaux
+
+- La propriété importedTotals conserve les principaux totaux de LegalMonetaryTotal et la TVA globale prise depuis le premier TaxTotal.
+- loadDeclaredVatBreakdown lit les TaxSubtotal du premier TaxTotal au niveau racine ; c'est cohérent avec le schéma attendu (seul le TaxTotal principal porte les sous-totaux), mais le second TaxTotal BT-111 n'est pas traité.
+- VatBreakdown conserve catégorie, taux, base, taxe et code d'exonération ; il ne conserve pas le texte BT-121 original.
+- XmlExporter reconstruit le texte BT-121 depuis InvoiceConstants::VAT_EXEMPTION_REASONS, ce qui ne permet pas de round-tripper le texte arbitraire ou local fourni par l'émetteur.
+- LegalMonetaryTotal n'a pas de propriété pour PayableRoundingAmount (BT-114).
+- Le modèle de taxe actuel est compatible avec le cas standard à un TaxTotal / une devise ; il n'exprime pas encore BT-6 + BT-111.
+
+### 11.5 Lignes, Article et Prix
+
+- InvoiceLine comporte déjà une collection de remises/majorations de ligne et des champs pour note, période, référence de ligne de commande, identifiants seller/buyer, identifiant standard, classification, pays d'origine et identifiant d'objet.
+- InvoiceLine ne contient pas de Buyer accounting reference (cbc:AccountingCost) au niveau ligne.
+- La classification article est stockée dans une seule propriété, alors que CommodityClassification est 0..n ; l'importeur lit la première occurrence uniquement.
+- AdditionalItemProperty (nom / valeur, 0..n) n'a pas de représentation dans le modèle, l'import ou l'export.
+- listVersionID sur ItemClassificationCode n'est pas stocké ; le listID l'est.
+- L'importeur lit Price/BaseQuantity mais divise le prix unitaire par cette quantité de base ; la valeur initiale de BaseQuantity n'est pas stockée. L'exporteur réémet PriceAmount sans BaseQuantity. Le montant économique peut être équivalent dans des cas simples, mais la structure et les valeurs XML ne sont pas conservées.
+- La remise de prix dans cac:Price/cac:AllowanceCharge n'est pas importée ; l'exporteur n'émet pas ce groupe. Le modèle permet des remises de ligne (BG-28), qui sont un groupe différent.
+
+---
+
+## 12. Observations précises sur l'importateur / exportateur
+
+### 12.1 Répétitions : getXPathValue ne récupère que la première occurrence
+
+getXPathValue retourne nodes->item(0). Les méthodes qui utilisent cette fonction pour un groupe 0..n ne traitent donc pas l'ensemble des occurrences.
+
+Cas identifiés :
+- BillingReference : une seule InvoiceDocumentReference lue, première occurrence ;
+- PaymentMeans : une seule valeur / un seul PaymentInfo ;
+- PartyIdentification et PartyTaxScheme : lecture d'une valeur scalarisée, pas de collection ;
+- plusieurs classifications / valeurs de groupe : plusieurs occurrences ne sont pas parcourues dans tous les cas.
+
+À distinguer des groupes pour lesquels le code boucle réellement :
+- InvoiceLine ;
+- AllowanceCharge de document ;
+- AllowanceCharge de ligne ;
+- AdditionalDocumentReference, mais uniquement pour les pièces jointes embarquées ;
+- TaxSubtotal du premier TaxTotal.
+
+### 12.2 Éléments reconnus mais non préservés
+
+- CustomizationID / ProfileID sont dans la liste knownInvoiceElements, mais ne sont pas chargés dans l'objet InvoiceBase.
+- TaxPointDate, TaxCurrencyCode et OriginatorDocumentReference ne sont pas dans cette liste : ils sont ajoutés aux anomalies de l'import lenient comme éléments racine inattendus.
+- Certains enfants de groupes sont reconnus au niveau structurel, mais ne sont pas lus (par exemple AccountingCost au niveau InvoiceLine, et certaines données de Item / Price).
+- Un AdditionalDocumentReference sans contenu binaire est simplement ignoré ; ExternalReference/URI n'est pas préservé ni signalé comme anomalie.
+- L'identifiant de document joint est réécrit en « Attachment » à l'export ; le texte source n'est pas conservé.
+
+### 12.3 Différence entre strict et lenient à confirmer / corriger plus tard
+
+Dans fromUbl(), la collecte des anomalies de certains éléments inattendus n'est pas systématiquement convertie en exception dans le chemin strict. Le chemin strict recalcule les totaux puis retourne l'objet ; les anomalies accumulées par la détection d'éléments inconnus ne semblent pas être utilisées pour interrompre ou avertir le consommateur.
+
+Par ailleurs, la documentation de classe de XmlImporter indique que le mode strict valide la facture avant retour, mais le chemin fromUbl() examiné appelle calculateTotals() et retourne l'objet sans appel explicite à InvoiceBase::validate(). Vérifier si une validation est effectuée ailleurs dans le flux réel ; sinon, corriger la documentation ou le comportement dans une étape dédiée, avec tests.
+
+Ne pas corriger ce point dans le seul cadre de l'inventaire sans analyse du contrat strict/lenient et de compatibilité.
+
+### 12.4 Montants de ligne et prix de base
+
+L'importeur :
+- lit cbc:LineExtensionAmount déclaré ;
+- reconstruit l'objet InvoiceLine depuis quantité, unité, prix et taxe ;
+- lit BaseQuantity puis normalise unitPrice en divisant par la quantité de base ;
+- compare le montant de ligne déclaré au montant recalculé ;
+- en mode lenient, corrige lineAmount par Reflection pour préserver le montant XML déclaré en cas d'écart.
+
+L'exporteur :
+- réémet PriceAmount à partir de getUnitPrice() ;
+- n'émet pas BaseQuantity ;
+- n'émet pas la remise de prix de cac:Price.
+
+Il faut ajouter des tests de round-trip couvrant BaseQuantity différent de 1 et une remise de prix, pour décider si le modèle actuel préserve une représentation suffisamment fidèle ou seulement le résultat arithmétique.
+
+---
+
+## 13. Mise à jour de progression au 2027-01-01
+
+| Étape | Progression | État de reprise |
+|---|---|---|
+| 0 — Cadrage | Effectué | Référentiel 3.0.22-hotfix, tree et périmètre distingués |
+| 1 — Inventaire tree | Inventaire structurel effectué | Compléter BT par élément et vérifier les règles spécifiques des pages de détail |
+| 2 — Modèle PHP | Première passe des classes principales | Construire le mapping complet et confirmer chaque absence / cardinalité |
+| 3 — Import XML | Première passe des groupes principaux | Compléter élément par élément, vérifier tous les chemins et cas multi-occurrences |
+| 4 — Export XML | Première passe des éléments générés | Compléter élément par élément et tester ordre / cardinalités / attributs |
+| 5 — Validation des valeurs | Non commencé en profondeur | Auditer les listes et validations existantes champ par champ |
+| 6 — Règles EN 16931 / Peppol / UBL.BE | Premiers écarts BR identifiés | Construire le registre des règles avec source et tests |
+| 7 — XSD / Schematron / PHP | Inventaire documentaire initial | Vérifier les classes réellement présentes, la CI, les scripts et ressources |
+| 8 — Plan d'implémentation | Non commencé | Attendre la fin de l'audit |
+
+### Fichiers réellement examinés pendant cette passe
+
+- src/Core/InvoiceBase.php : propriétés, setters, getters, toArray(), validate(), calcul et restauration des totaux.
+- src/Core/InvoiceValidatorTrait.php : validations de date, TVA, pays, IBAN, BIC, listes et montants.
+- src/Core/InvoiceConstants.php : listes de codes utilisées par le modèle.
+- src/Models/InvoiceLine.php, Party.php, Address.php, PaymentInfo.php, AllowanceCharge.php, AttachedDocument.php, VatBreakdown.php et ElectronicAddress.php.
+- src/Formats/XmlImporter.php : fromUbl(), loadBasicData(), loadSeller(), loadBuyer(), loadAttachedDocuments(), loadPaymentInfo(), loadAllowanceCharges(), loadInvoiceLines(), loadDeclaredTotals(), loadDeclaredVatBreakdown() et getXPathValue().
+- src/Formats/XmlExporter.php : en-tête, périodes, références, documents joints, parties, adresse, livraison, paiement, allowances/charges, TaxTotal, LegalMonetaryTotal et InvoiceLine.
+- composer.json, bin/validate-Invoice, docs/IMPLEMENTATION_COMPLETE.md et docs/XSLT_TROUBLESHOOTING.md.
+
+### Reprise immédiate
+
+La prochaine session doit reprendre à l'étape 2 avec une matrice détaillée et vérifiable. Priorités :
+
+1. Compléter le mapping leaf-by-leaf en partant de la section 10, en ajoutant BT exact, nom de propriété PHP, méthode d'import et méthode d'export.
+2. Confirmer toutes les observations de section 11 et 12 par références de code et tests existants ; ne pas créer de nouvelles fonctionnalités à ce stade.
+3. Étudier les écarts de cardinalité les plus structurants : BillingReference, PaymentMeans, TaxTotal / BT-6 / BT-111, PartyIdentification et CommodityClassification.
+4. Ajouter ensuite la matrice des règles et validations, sans modifier le mode lenient ni le traitement de la source de vérité XML avant un lot spécifique.
